@@ -41,6 +41,7 @@
     "node": ">=24.0.0"
   },
   "scripts": {
+    "test:ci:shard": "vitest run --exclude \"tests/e2e/**/*.test.ts\" --exclude packages/dashboard/tests/integration/cli.test.ts --coverage.enabled=false",
     "test:perf": "node scripts/run-performance.mjs",
     "build": "tsc -p tsconfig.build.json && shx chmod +x dist/bin/nexus.js dist/bin/dashboard.js dist/bin/aggregator.js && npm run build -w packages/dashboard && shx mkdir -p dist/dashboard && shx cp packages/dashboard/dist/cli.js dist/dashboard/cli.js",
     "lint": "eslint src/**/*.ts src/server/storage-ownership/*.ts vitest.config.ts",

@@ -1,0 +1,24 @@
+name: Setup Nexus CI dependencies
+description: Install locked npm dependencies with scripts disabled, then rebuild approved native modules
+runs:
+  using: composite
+  steps:
+    - name: Install dependencies without lifecycle scripts
+      shell: bash
+      run: npm ci --ignore-scripts
+
+    - name: Build approved native dependencies
+      shell: bash
+      run: >-
+        npm rebuild better-sqlite3 esbuild tree-sitter tree-sitter-c
+        tree-sitter-c-sharp tree-sitter-cpp tree-sitter-go tree-sitter-java
+        tree-sitter-python tree-sitter-rust
+
+    - name: Ensure ripgrep is available
+      shell: bash
+      run: |
+        if ! command -v rg >/dev/null 2>&1; then
+          sudo apt-get update
+          sudo apt-get install --yes ripgrep
+        fi
+        rg --version

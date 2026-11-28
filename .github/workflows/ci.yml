@@ -7,7 +7,7 @@ on:
     branches: [ master ]
 
 jobs:
-  build-and-test:
+  quality-checks:
     runs-on: ubuntu-24.04
 
     strategy:
@@ -25,12 +25,6 @@ jobs:
 
     - name: Install dependencies
       run: npm ci
-
-    - name: Install ripgrep
-      run: |
-        sudo apt-get update
-        sudo apt-get install --yes ripgrep
-        rg --version
 
     - name: Security Audit (Production only)
       shell: bash
@@ -70,11 +64,22 @@ jobs:
     - name: Run build
       run: npm run build
 
-    - name: Run tests
-      run: npm run test
+    - name: Ensure ripgrep is available
+      shell: bash
+      run: |
+        if ! command -v rg >/dev/null 2>&1; then
+          sudo apt-get update
+          sudo apt-get install --yes ripgrep
+        fi
+        rg --version
 
-    - name: Run E2E tests
-      run: npm run test:e2e
+    - name: Run dashboard CLI integration test
+      run: npx vitest run packages/dashboard/tests/integration/cli.test.ts
+
+    - name: Run shell tests
+      run: |
+        bash tests/unit/scripts/setup-plugin.test.sh
+        bash tests/unit/scripts/stage-plugin-dist.test.sh
 
     - name: Run performance smoke
       run: npm run --silent test:perf -- --profile smoke --output reports/performance-smoke.json
@@ -83,6 +88,74 @@ jobs:
       if: always() && hashFiles('reports/performance-smoke.json') != ''
       uses: actions/upload-artifact@v4
       with:
-        name: performance-smoke-node-${{ matrix.node-version }}
+        name: performance-smoke-node-24.x
         path: reports/performance-smoke.json
         if-no-files-found: error
+
+  test-shards:
+    runs-on: ubuntu-24.04
+
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Use Node.js 24.x
+      uses: actions/setup-node@v4
+      with:
+        node-version: 24.x
+        cache: 'npm'
+
+    - uses: ./.github/actions/setup-nexus-ci
+
+    - name: Run Vitest shard ${{ matrix.shard }}/4
+      run: npm run test:ci:shard -- --shard=${{ matrix.shard }}/4
+
+  e2e:
+    runs-on: ubuntu-24.04
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Use Node.js 24.x
+      uses: actions/setup-node@v4
+      with:
+        node-version: 24.x
+        cache: 'npm'
+
+    - uses: ./.github/actions/setup-nexus-ci
+
+    - name: Run E2E tests
+      run: npm run test:e2e
+
+  build-and-test:
+    runs-on: ubuntu-24.04
+
+    strategy:
+      matrix:
+        node-version: [24.x]
+
+    needs:
+    - quality-checks
+    - test-shards
+    - e2e
+
+    if: always()
+
+    steps:
+    - name: Require all CI lanes to pass
+      shell: bash
+      run: |
+        if [[ "${{ needs.quality-checks.result }}" == "success" \
+          && "${{ needs.test-shards.result }}" == "success" \
+          && "${{ needs.e2e.result }}" == "success" ]]; then
+          exit 0
+        fi
+        printf 'CI lane results: quality=%s shards=%s e2e=%s\n' \
+          "${{ needs.quality-checks.result }}" \
+          "${{ needs.test-shards.result }}" \
+          "${{ needs.e2e.result }}"
+        exit 1
