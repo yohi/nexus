@@ -14,15 +14,17 @@ GitHub Actionsの必須チェックを、Runner開始後おおむね3分で完�
 
 ## 採用する方針
 
-Vitest 3.2系の `--shard=<index>/<count>` を使い、通常のVitestテストを4つの独立したRunnerへ分散する。各shardはE2Eと、ビルド済み `dist` を必要とするdashboard CLI統合テストを除外する。dashboard CLIテストとシェルテストは、既存のbuild-and-testジョブでbuild後に実行する。
+Vitest 3.2系の `--shard=<index>/<count>` を使い、通常のVitestテストを4つの独立したRunnerへ分散する。各shardはE2Eと、ビルド済み `dist` を必要とするdashboard CLI統合テストを除外する。
 
-build-and-testジョブには、現在のaudit、lint、performance lint、license check、build、dashboard CLI / shell tests、performance smokeを残す。E2Eジョブは独立して維持する。coverage無効化はCI環境に限定し、すべてのVitest実行に一貫して適用する。
+品質レーンには、現在のaudit、lint、performance lint、license check、build、dashboard CLI / shell tests、performance smokeを残す。E2Eジョブは独立して維持する。coverage無効化はCI環境に限定し、すべてのVitest実行に一貫して適用する。
 
-追加するshardジョブの依存関係インストールでは、SonarCloudの指摘に合わせてinstall時スクリプトを無効化し、テストに必要なlockfile記載済みのネイティブ依存だけを明示的に再ビルドする。ripgrepはRunnerに存在しない場合のみインストールする。
+既存の必須チェック名 `build-and-test (24.x)` は集約ゲートとして維持し、品質レーン、4 shard、E2Eの各結果がすべて成功した場合に限り成功させる。これにより、新設するshardの失敗を含めて既存の必須チェックでマージを防げる。
+
+shardとE2Eの依存関係インストールでは、SonarCloudの指摘に合わせてinstall時スクリプトを無効化し、テストに必要なlockfile記載済みのネイティブ依存だけを明示的に再ビルドする。ripgrepはRunnerに存在しない場合のみインストールする。
 
 ## 期待効果とトレードオフ
 
-- 通常テストの単一ジョブでの実行時間を短縮し、build-and-testレーンを約3分以内に近づける。
+- 通常テストの単一ジョブでの実行時間を短縮し、品質レーンと各test shardを約3分以内に近づける。
 - coverage計測と不要なripgrep再インストールを省き、E2Eレーンも約3分を目指す。
 - 4 shard間でテストファイルの実行時間に偏りがあれば最長shardが律速になるため、実測に基づいてshard数を調整する。
 - Runner数と `npm ci` の回数が増えるため、CIの合計実行分数は増加しうる。目標は経過時間の短縮であり、利用分数の最小化ではない。
