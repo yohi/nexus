@@ -12,7 +12,7 @@ export default defineConfig({
     testTimeout: 30000,
     setupFiles: ['tests/shared/storage-ownership-coordination-setup.ts'],
     coverage: {
-      enabled: true,
+      enabled: process.env.CI !== 'true',
       reporter: ['text', 'html'],
     },
   },
