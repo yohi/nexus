@@ -55,6 +55,11 @@ const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
 
 const commands: readonly CliCommand[] = [
   {
+    name: "autotune",
+    summary: "Measure local embedding settings",
+    run: (args) => import("../autotune/command.js").then((module) => module.main(args)),
+  },
+  {
     name: "dashboard",
     summary: "Launch the TUI dashboard",
     run: async (args) => {

@@ -253,6 +253,17 @@ describe("nexus CLI shutdown", () => {
     expect(output).toContain("dashboard");
     expect(output).toContain("aggregator");
     expect(output).toContain("http-bridge");
+    expect(output).toContain("autotune");
+  });
+
+  it("dispatches autotune without starting the runtime", async () => {
+    const autotune = vi.fn(async () => {});
+    vi.doMock("../../../src/autotune/command.js", () => ({ main: autotune }));
+    process.argv = [originalArgv[0] ?? "node", originalArgv[1] ?? "nexus", "autotune", "--format", "json"];
+    await import("../../../src/bin/nexus.js");
+    await vi.waitFor(() => expect(autotune).toHaveBeenCalledWith(["--format", "json"]));
+    expect(mocks.createRuntime).not.toHaveBeenCalled();
+    expect(mocks.admitStorageWriter).not.toHaveBeenCalled();
   });
 
   it("does not mutate process.argv when dispatching a subcommand", async () => {
