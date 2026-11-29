@@ -1,5 +1,7 @@
 # Nexus
 
+Embedding設定の測定については [Autotune利用手順](docs/autotune-ja.md) を参照してください。
+
 [English](README.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
