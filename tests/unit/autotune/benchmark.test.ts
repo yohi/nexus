@@ -151,7 +151,7 @@ describe('bounded benchmark', () => {
     expect(result.gpuStatus).toBe('UNKNOWN');
   });
 
-  it('requires CPU use to be observed in every GPU check', async () => {
+  it('accepts CPU use observed after the cold-start warmup', async () => {
     let checks = 0;
     const result = await runCondition({
       url: 'http://127.0.0.1:11434', model: 'mock', dimensions: 2, threads: 1,
@@ -163,7 +163,7 @@ describe('bounded benchmark', () => {
       lock: async () => ({ release: async () => {} }),
     });
     expect(checks).toBe(5);
-    expect(result.gpuStatus).toBe('UNKNOWN');
+    expect(result.gpuStatus).toBe('CPU_OBSERVED');
   });
 
   it('stops if GPU use appears after warmup', async () => {

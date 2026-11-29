@@ -157,7 +157,7 @@ export async function runCondition(options: ConditionOptions): Promise<{ threads
         model.name.replace(/:latest$/, '') === options.model.replace(/:latest$/, '') && 'size' in model &&
         typeof model.size === 'number' && model.size > 0 && 'size_vram' in model && model.size_vram === 0);
     };
-    let cpuObserved = await observeGpu();
+    await observeGpu();
     const batches: string[][] = [];
     for (let offset = 0; offset < options.inputs.length; offset += options.batchSize) {
       batches.push(options.inputs.slice(offset, offset + options.batchSize));
@@ -208,7 +208,7 @@ export async function runCondition(options: ConditionOptions): Promise<{ threads
       return { seconds: (performance.now() - start) / 1000, tokens: tokenCountAvailable ? tokens : undefined };
     };
     const warmup = await run();
-    cpuObserved = (await observeGpu()) && cpuObserved;
+    let cpuObserved = await observeGpu();
     const seconds: number[] = [];
     const tokenCounts: number[] = [];
     for (let i = 0; i < 3; i++) {
