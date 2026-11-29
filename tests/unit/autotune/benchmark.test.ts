@@ -151,6 +151,21 @@ describe('bounded benchmark', () => {
     expect(result.gpuStatus).toBe('UNKNOWN');
   });
 
+  it('requires CPU use to be observed in every GPU check', async () => {
+    let checks = 0;
+    const result = await runCondition({
+      url: 'http://127.0.0.1:11434', model: 'mock', dimensions: 2, threads: 1,
+      inputs, batchSize: 3, concurrency: 1, deadline: Date.now() + 5000,
+      fetcher: async (url) => String(url).endsWith('/api/tags') ? tags()
+        : String(url).endsWith('/api/ps')
+          ? Response.json({ models: checks++ === 0 ? [] : [{ name: 'mock', size: 100, size_vram: 0 }] })
+          : Response.json({ model: 'mock', embeddings: [[1, 2], [1, 2], [1, 2]] }),
+      lock: async () => ({ release: async () => {} }),
+    });
+    expect(checks).toBe(5);
+    expect(result.gpuStatus).toBe('UNKNOWN');
+  });
+
   it('stops if GPU use appears after warmup', async () => {
     let checks = 0;
     let embeds = 0;

@@ -11,23 +11,39 @@ const directLoopbackFetch: typeof fetch = async (input, init) => {
       url.username !== '' || url.password !== '') throw new Error('Ollama endpoint is not local');
   const agent = new Agent({ keepAlive: false, proxyEnv: {} });
   return await new Promise<Response>((resolve, reject) => {
+    let settled = false;
+    const fail = (error: Error) => {
+      if (settled) return;
+      settled = true;
+      agent.destroy();
+      reject(error);
+    };
     const req = request(url, {
       method: init?.method ?? 'GET', agent,
       signal: init?.signal ?? undefined,
       headers: init?.method === 'POST' ? { 'content-type': 'application/json' } : {},
     }, (response) => {
       const status = response.statusCode ?? 500;
+      if (status < 200 || status > 599) {
+        response.destroy();
+        req.destroy();
+        fail(new Error('Ollama HTTP status outside the valid response range'));
+        return;
+      }
       if (status >= 300 && status < 400) {
         response.destroy();
         req.destroy();
-        agent.destroy();
-        reject(new Error('Ollama redirect rejected'));
+        fail(new Error('Ollama redirect rejected'));
         return;
       }
       const stream = Readable.toWeb(response) as ReadableStream<Uint8Array>;
+      settled = true;
       resolve(new Response(status === 204 || status === 205 || status === 304 ? null : stream, { status }));
     });
-    req.on('error', reject);
+    req.on('error', fail);
+    req.on('close', () => {
+      if (!settled) fail(new Error('Ollama request closed before receiving a response'));
+    });
     if (typeof init?.body === 'string') req.end(init.body);
     else req.end();
   });
@@ -192,14 +208,14 @@ export async function runCondition(options: ConditionOptions): Promise<{ threads
       return { seconds: (performance.now() - start) / 1000, tokens: tokenCountAvailable ? tokens : undefined };
     };
     const warmup = await run();
-    cpuObserved = await observeGpu();
+    cpuObserved = (await observeGpu()) && cpuObserved;
     const seconds: number[] = [];
     const tokenCounts: number[] = [];
     for (let i = 0; i < 3; i++) {
       const estimate = Math.max(warmup.seconds, ...seconds) * 1000 * 1.25;
       if (Date.now() + estimate > options.deadline) throw new Error('Benchmark deadline exhausted');
       const measurement = await run();
-      cpuObserved = await observeGpu();
+      cpuObserved = (await observeGpu()) && cpuObserved;
       seconds.push(measurement.seconds);
       if (measurement.tokens !== undefined) tokenCounts.push(measurement.tokens);
     }

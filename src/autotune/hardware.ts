@@ -59,12 +59,30 @@ export async function discoverHardware(deps: HardwareDependencies = {
   const affinityCpus = parseCpuList(status?.match(/^Cpus_allowed_list:\s*(.+)$/m)?.[1] ?? '');
   const cgroup = await read('/proc/self/cgroup');
   const group = cgroup?.match(/^0::(\/[^\n]*)$/m)?.[1];
+  const mountInfo = await read('/proc/self/mountinfo');
+  const unescapeMountPath = (value: string): string =>
+    value.replace(/\\(040|011|012|134)/g, (_match, code: string) =>
+      ({ '040': ' ', '011': '\t', '012': '\n', '134': '\\' })[code] ?? _match);
+  const cgroup2Mount = mountInfo?.split('\n').flatMap((line) => {
+    const separator = line.indexOf(' - ');
+    if (separator < 0 || !line.slice(separator + 3).startsWith('cgroup2 ')) return [];
+    const fields = line.slice(0, separator).split(' ');
+    const root = fields[3];
+    const mountPoint = fields[4];
+    return root === undefined || mountPoint === undefined ? [] : [{
+      root: unescapeMountPath(root), mountPoint: unescapeMountPath(mountPoint),
+    }];
+  }).filter(({ root }) => group !== undefined && (group === root || group.startsWith(`${root.replace(/\/$/, '')}/`)))
+    .sort((a, b) => b.root.length - a.root.length)[0];
   let quotaCpus: number | undefined;
   let cpusetCpus: number | undefined;
   let memoryLimitBytes: number | undefined;
   if (group !== undefined && !group.split('/').includes('..')) {
-    let directory = posix.join('/sys/fs/cgroup', group);
-    while (directory.startsWith('/sys/fs/cgroup')) {
+    const root = cgroup2Mount?.root ?? '/';
+    const mountPoint = cgroup2Mount?.mountPoint ?? '/sys/fs/cgroup';
+    const relative = group === root ? '' : group.slice(root === '/' ? 1 : root.length + 1);
+    let directory = posix.join(mountPoint, relative);
+    while (directory === mountPoint || directory.startsWith(`${mountPoint.replace(/\/$/, '')}/`)) {
       const [quota, cpuset, memory] = await Promise.all([
         read(`${directory}/cpu.max`), read(`${directory}/cpuset.cpus.effective`), read(`${directory}/memory.max`),
       ]);
@@ -79,7 +97,7 @@ export async function discoverHardware(deps: HardwareDependencies = {
       if (memory !== undefined && Number.isSafeInteger(limit) && limit > 0) {
         memoryLimitBytes = Math.min(memoryLimitBytes ?? limit, limit);
       }
-      if (directory === '/sys/fs/cgroup') break;
+      if (directory === mountPoint) break;
       directory = posix.dirname(directory);
     }
   }

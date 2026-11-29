@@ -238,6 +238,7 @@ export async function runAutotune(args: string[], deps: Dependencies = {}): Prom
     candidates.splice(Math.min(2, candidates.length), 0, baseline);
     if (candidates.length > 4) candidates.pop();
   }
+  candidates.sort((a, b) => b - a);
   for (const [index, threads] of candidates.entries()) {
     if (index >= 2 && threads !== baseline) {
       const observations = result.benchmark_results;
@@ -289,9 +290,13 @@ export async function runAutotune(args: string[], deps: Dependencies = {}): Prom
   result.result = selection.result;
   if (selection.result !== 'INSUFFICIENT_EVIDENCE') {
     result.recommendation = { threads: selection.threads };
-    const currentMeasurement = result.benchmark_results.find((entry) => entry.phase === 'threads' && entry.threads === current.ollamaNumThread);
-    if (currentMeasurement?.exclusion_reason === null && currentMeasurement.median_seconds !== null) {
-      result.expected_effect.throughput_ratio_to_current = currentMeasurement.median_seconds / selection.medianSeconds;
+    if (!options.tuneBatch) {
+      const currentMeasurement = result.benchmark_results.find((entry) =>
+        entry.threads === current.ollamaNumThread && entry.batch_size === current.batchSize &&
+        entry.concurrency === current.maxConcurrency && entry.exclusion_reason === null && entry.median_seconds !== null);
+      if (currentMeasurement !== undefined && currentMeasurement.median_seconds !== null) {
+        result.expected_effect.throughput_ratio_to_current = currentMeasurement.median_seconds / selection.medianSeconds;
+      }
     }
     result.decision_reasons.push('Selected a stable condition within five percent of the fastest median.');
   }
@@ -357,6 +362,18 @@ export async function runAutotune(args: string[], deps: Dependencies = {}): Prom
       if (chosen.batch_size !== current.batchSize || chosen.concurrency !== current.maxConcurrency) {
         result.result = 'RECOMMENDED';
       }
+      const validMedian = (entry: AutotuneResult['benchmark_results'][number]): number | undefined =>
+        entry.exclusion_reason === null && entry.median_seconds !== null ? entry.median_seconds : undefined;
+      const currentMeasurement = result.benchmark_results.find((entry) =>
+        entry.threads === current.ollamaNumThread && entry.batch_size === current.batchSize &&
+        entry.concurrency === current.maxConcurrency);
+      const selectedMeasurement = result.benchmark_results.find((entry) =>
+        entry.threads === result.recommendation?.threads && entry.batch_size === chosen.batch_size &&
+        entry.concurrency === chosen.concurrency);
+      const currentMedian = currentMeasurement === undefined ? undefined : validMedian(currentMeasurement);
+      const selectedMedian = selectedMeasurement === undefined ? undefined : validMedian(selectedMeasurement);
+      result.expected_effect.throughput_ratio_to_current =
+        currentMedian === undefined || selectedMedian === undefined ? null : currentMedian / selectedMedian;
     }
   }
   return result;

@@ -84,6 +84,59 @@ describe('autotune command', () => {
     expect(measured).not.toContainEqual({ batch: 32, concurrency: 2 });
   });
 
+  it('recomputes expected effect using the final selected batch settings', async () => {
+    const result = await runAutotune(['--trust-local-ollama', '--tune-batch', '--profile', 'fast'], {
+      load: async () => config,
+      hardware: async () => ({
+        os: 'test', architecture: 'x64', cpuModel: undefined, physicalCpus: 'UNKNOWN',
+        totalMemoryBytes: 1000, availableMemoryBytes: 500, client: { logicalCpus: 4 }, ollama: 'UNKNOWN',
+        pressure: { cpuSomeAvg10: null, memorySomeAvg10: null, ioSomeAvg10: null },
+      }),
+      localService: async () => true,
+      benchmark: async (options) => ({
+        threads: options.threads,
+        seconds: options.batchSize === 32 ? [1, 1, 1] : [2, 2, 2],
+      }),
+    });
+    expect(result.recommendation).toMatchObject({ threads: 4, batch_size: 32, concurrency: 1 });
+    expect(result.expected_effect.throughput_ratio_to_current).toBe(2);
+  });
+
+  it('keeps candidate threads in descending order when inserting the current setting', async () => {
+    const measured: number[] = [];
+    await runAutotune(['--trust-local-ollama', '--profile', 'fast'], {
+      load: async () => ({ ...config, embedding: { ...config.embedding, ollamaNumThread: 3 } }),
+      hardware: async () => ({
+        os: 'test', architecture: 'x64', cpuModel: undefined, physicalCpus: 'UNKNOWN',
+        totalMemoryBytes: 1000, availableMemoryBytes: 500, client: { logicalCpus: 24 }, ollama: 'UNKNOWN',
+        pressure: { cpuSomeAvg10: null, memorySomeAvg10: null, ioSomeAvg10: null },
+      }),
+      benchmark: async (options) => {
+        measured.push(options.threads);
+        const seconds = options.threads === 16 ? 1 : options.threads === 8 ? 1.02 : 1.03;
+        return { threads: options.threads, seconds: [seconds, seconds, seconds] };
+      },
+    });
+    expect(measured).toEqual([16, 8, 4, 3]);
+  });
+
+  it('keeps the current thread candidate when it replaces a lower candidate', async () => {
+    const measured: number[] = [];
+    await runAutotune(['--trust-local-ollama', '--profile', 'fast'], {
+      load: async () => ({ ...config, embedding: { ...config.embedding, ollamaNumThread: 2 } }),
+      hardware: async () => ({
+        os: 'test', architecture: 'x64', cpuModel: undefined, physicalCpus: 'UNKNOWN',
+        totalMemoryBytes: 1000, availableMemoryBytes: 500, client: { logicalCpus: 24 }, ollama: 'UNKNOWN',
+        pressure: { cpuSomeAvg10: null, memorySomeAvg10: null, ioSomeAvg10: null },
+      }),
+      benchmark: async (options) => {
+        measured.push(options.threads);
+        return { threads: options.threads, seconds: [1, 1, 1] };
+      },
+    });
+    expect(measured).toEqual([16, 8, 4, 2]);
+  });
+
   it.each([
     'CPU-only Ollama model execution cannot be verified: GPU observed',
     'Ollama cloud model is unsupported',
