@@ -92,10 +92,17 @@ jobs:
         with:
           node-version: '24'
           cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            .github-scripts/.github/claude-code-validator/package-lock.json
 
       - name: Install dependencies
         if: steps.bitbucket.outputs.skip != 'true'
-        run: npm ci
+        run: |
+          npm ci --ignore-scripts
+          npm rebuild --foreground-scripts better-sqlite3 esbuild \
+            tree-sitter tree-sitter-c tree-sitter-c-sharp tree-sitter-cpp tree-sitter-go \
+            tree-sitter-java tree-sitter-python tree-sitter-rust
 
       - name: Lint and test
         if: steps.bitbucket.outputs.skip != 'true'
@@ -117,14 +124,23 @@ jobs:
         run: |
           cp -r dist-staging verify-build
           cd verify-build
-          npm install --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm rebuild --foreground-scripts better-sqlite3 esbuild \
+            tree-sitter tree-sitter-c tree-sitter-c-sharp tree-sitter-cpp tree-sitter-go \
+            tree-sitter-java tree-sitter-python tree-sitter-rust
           npm run build
           test -f dist/bin/nexus.js
           echo "Source mirror is self-sufficient."
 
+      - name: Install Claude Code validator
+        if: steps.bitbucket.outputs.skip != 'true'
+        run: |
+          npm ci --prefix .github-scripts/.github/claude-code-validator --ignore-scripts --no-audit --no-fund
+          npm rebuild --prefix .github-scripts/.github/claude-code-validator --foreground-scripts @anthropic-ai/claude-code
+
       - name: Validate plugin manifest
         if: steps.bitbucket.outputs.skip != 'true'
-        run: npx -y @anthropic-ai/claude-code@2.1.197 plugin validate ./verify-build --strict
+        run: .github-scripts/.github/claude-code-validator/node_modules/.bin/claude plugin validate ./verify-build --strict
 
       - name: Push to Bitbucket
         if: steps.bitbucket.outputs.skip != 'true'
