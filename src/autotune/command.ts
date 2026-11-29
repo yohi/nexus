@@ -117,6 +117,10 @@ function failureReason(error: unknown): string {
   return 'BENCHMARK_ERROR';
 }
 
+function isUnsupportedEnvironmentError(error: unknown): boolean {
+  return error instanceof Error && (error.message.includes('CPU-only') || error.message.includes('cloud model'));
+}
+
 class DeadlineError extends Error {}
 
 async function withinDeadline<T>(promise: Promise<T>, deadline: number): Promise<T> {
@@ -275,7 +279,7 @@ export async function runAutotune(args: string[], deps: Dependencies = {}): Prom
       result.benchmark_results.push(summarize(measurement, 'threads', batchSize, 1));
     } catch (error) {
       if (Date.now() >= deadline || (error instanceof Error && error.message.includes('deadline'))) result.result = 'BUDGET_EXHAUSTED';
-      else if (error instanceof Error && (error.message.includes('CPU-only') || error.message.includes('cloud model'))) result.result = 'UNSUPPORTED_ENVIRONMENT';
+      else if (isUnsupportedEnvironmentError(error)) result.result = 'UNSUPPORTED_ENVIRONMENT';
       else result.result = 'BENCHMARK_FAILED';
       result.decision_reasons.push(`Threads ${threads}: ${failureReason(error)}.`);
       return result;
@@ -292,6 +296,10 @@ export async function runAutotune(args: string[], deps: Dependencies = {}): Prom
     result.decision_reasons.push('Selected a stable condition within five percent of the fastest median.');
   }
   if (options.tuneBatch && result.recommendation !== null) {
+    const discardRecommendation = () => {
+      result.recommendation = null;
+      result.expected_effect.throughput_ratio_to_current = null;
+    };
     const conditions = [{ batch: 16, concurrency: 1 }, { batch: 32, concurrency: 1 }, { batch: 16, concurrency: 2 }];
     if (current.batchSize >= 1 && current.batchSize <= 64 && current.maxConcurrency >= 1 && current.maxConcurrency <= 2 &&
         (current.maxConcurrency === 1 || current.batchSize < inputs.length) &&
@@ -300,17 +308,17 @@ export async function runAutotune(args: string[], deps: Dependencies = {}): Prom
     }
     for (const condition of conditions) {
       if (Date.now() >= deadline || !hasTimeForCondition(deadline, result.benchmark_results)) {
-        result.result = 'BUDGET_EXHAUSTED'; result.recommendation = null;
+        result.result = 'BUDGET_EXHAUSTED'; discardRecommendation();
         result.decision_reasons.push('Insufficient budget for another condition.'); return result;
       }
       let hardware: HardwareInfo;
       try { hardware = await withinDeadline((deps.hardware ?? discoverHardware)(), deadline); }
       catch (error) {
         if (!(error instanceof DeadlineError)) throw error;
-        result.result = 'BUDGET_EXHAUSTED'; result.recommendation = null; return result;
+        result.result = 'BUDGET_EXHAUSTED'; discardRecommendation(); return result;
       }
       if (hostIsBusy(hardware)) {
-        result.result = 'HOST_BUSY_STOP'; result.recommendation = null;
+        result.result = 'HOST_BUSY_STOP'; discardRecommendation();
         result.decision_reasons.push('Host pressure increased during benchmarking.'); return result;
       }
       try {
@@ -324,8 +332,8 @@ export async function runAutotune(args: string[], deps: Dependencies = {}): Prom
         result.benchmark_results.push(summarize(measurement, 'batch', condition.batch, condition.concurrency));
       } catch (error) {
         result.result = Date.now() >= deadline || (error instanceof Error && error.message.includes('deadline'))
-          ? 'BUDGET_EXHAUSTED' : 'BENCHMARK_FAILED';
-        result.recommendation = null;
+          ? 'BUDGET_EXHAUSTED' : isUnsupportedEnvironmentError(error) ? 'UNSUPPORTED_ENVIRONMENT' : 'BENCHMARK_FAILED';
+        discardRecommendation();
         result.decision_reasons.push(`Batch ${condition.batch}, concurrency ${condition.concurrency}: ${failureReason(error)}.`);
         return result;
       }
@@ -337,7 +345,7 @@ export async function runAutotune(args: string[], deps: Dependencies = {}): Prom
         values.every((value) => Number.isFinite(value) && value > 0) && max <= min * 1.5 ? [{ ...entry, median }] : [];
     });
     if (batchResults.length < 2) {
-      result.result = 'INSUFFICIENT_EVIDENCE'; result.recommendation = null; return result;
+      result.result = 'INSUFFICIENT_EVIDENCE'; discardRecommendation(); return result;
     }
     const fastest = Math.min(...batchResults.map((entry) => entry.median));
     const eligible = batchResults.filter((entry) => entry.median <= fastest / 0.95)

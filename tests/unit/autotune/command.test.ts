@@ -84,6 +84,54 @@ describe('autotune command', () => {
     expect(measured).not.toContainEqual({ batch: 32, concurrency: 2 });
   });
 
+  it.each([
+    'CPU-only Ollama model execution cannot be verified: GPU observed',
+    'Ollama cloud model is unsupported',
+  ])('classifies batch %s errors as unsupported and clears the discarded thread effect', async (message) => {
+    let calls = 0;
+    const result = await runAutotune(['--trust-local-ollama', '--tune-batch', '--profile', 'fast'], {
+      load: async () => config,
+      hardware: async () => ({
+        os: 'test', architecture: 'x64', cpuModel: undefined, physicalCpus: 'UNKNOWN',
+        totalMemoryBytes: 1000, availableMemoryBytes: 500, client: { logicalCpus: 4 }, ollama: 'UNKNOWN',
+        pressure: { cpuSomeAvg10: null, memorySomeAvg10: null, ioSomeAvg10: null },
+      }),
+      localService: async () => true,
+      benchmark: async (options) => {
+        calls++;
+        if (calls === 3) throw new Error(message);
+        return { threads: options.threads, seconds: [10 / options.threads, 10 / options.threads, 10 / options.threads] };
+      },
+    });
+
+    expect(calls).toBe(3);
+    expect(result.result).toBe('UNSUPPORTED_ENVIRONMENT');
+    expect(result.recommendation).toBeNull();
+    expect(result.expected_effect.throughput_ratio_to_current).toBeNull();
+  });
+
+  it('clears the thread effect when batch tuning produces insufficient evidence', async () => {
+    let calls = 0;
+    const result = await runAutotune(['--trust-local-ollama', '--tune-batch', '--profile', 'fast'], {
+      load: async () => config,
+      hardware: async () => ({
+        os: 'test', architecture: 'x64', cpuModel: undefined, physicalCpus: 'UNKNOWN',
+        totalMemoryBytes: 1000, availableMemoryBytes: 500, client: { logicalCpus: 4 }, ollama: 'UNKNOWN',
+        pressure: { cpuSomeAvg10: null, memorySomeAvg10: null, ioSomeAvg10: null },
+      }),
+      localService: async () => true,
+      benchmark: async (options) => {
+        calls++;
+        return { threads: options.threads, seconds: calls <= 3 ? [10 / options.threads, 10 / options.threads, 10 / options.threads] : [1] };
+      },
+    });
+
+    expect(calls).toBe(5);
+    expect(result.result).toBe('INSUFFICIENT_EVIDENCE');
+    expect(result.recommendation).toBeNull();
+    expect(result.expected_effect.throughput_ratio_to_current).toBeNull();
+  });
+
   it.each([[1, 1, 10], [1, 1], [1, NaN, 1], [0, 1, 1]].map((values) => [values]))('does not prune using invalid measurement %s', async (invalid) => {
     const measured: number[] = [];
     await runAutotune(['--trust-local-ollama', '--profile', 'fast'], {
