@@ -32,17 +32,20 @@ export function threadCandidates(constraints: HardwareConstraints, profile: Prof
     .sort((a, b) => a - b);
 }
 
+export function validThreadMeasurement(measurement: ThreadMeasurement): { threads: number; medianSeconds: number } | undefined {
+  if (!Number.isInteger(measurement.threads) || measurement.threads < 1 ||
+      measurement.threads > MAX_OLLAMA_NUM_THREAD || measurement.seconds.length !== 3 ||
+      measurement.seconds.some((value) => !Number.isFinite(value) || value <= 0)) return undefined;
+  const sorted = [...measurement.seconds].sort((a, b) => a - b);
+  const median = sorted[1]; const min = sorted[0]; const max = sorted[2];
+  if (median === undefined || min === undefined || max === undefined || max > min * 1.5) return undefined;
+  return { threads: measurement.threads, medianSeconds: median };
+}
+
 export function chooseThreads(measurements: ThreadMeasurement[], current: number): Recommendation {
   const valid = measurements.flatMap((measurement) => {
-    if (!Number.isInteger(measurement.threads) || measurement.threads < 1 ||
-        measurement.threads > MAX_OLLAMA_NUM_THREAD || measurement.seconds.length !== 3 ||
-        measurement.seconds.some((value) => !Number.isFinite(value) || value <= 0)) return [];
-    const sorted = [...measurement.seconds].sort((a, b) => a - b);
-    const median = sorted[1];
-    const min = sorted[0];
-    const max = sorted[2];
-    if (median === undefined || min === undefined || max === undefined || max > min * 1.5) return [];
-    return [{ threads: measurement.threads, medianSeconds: median }];
+    const result = validThreadMeasurement(measurement);
+    return result === undefined ? [] : [result];
   });
   if (valid.length === 0) return { result: 'INSUFFICIENT_EVIDENCE' };
   if (new Set(valid.map((entry) => entry.threads)).size < 2 && valid[0]?.threads !== current) {

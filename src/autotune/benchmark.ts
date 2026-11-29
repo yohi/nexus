@@ -18,7 +18,9 @@ const directLoopbackFetch: typeof fetch = async (input, init) => {
     }, (response) => {
       const status = response.statusCode ?? 500;
       if (status >= 300 && status < 400) {
-        response.resume();
+        response.destroy();
+        req.destroy();
+        agent.destroy();
         reject(new Error('Ollama redirect rejected'));
         return;
       }
@@ -47,7 +49,10 @@ export interface ConditionOptions {
 }
 
 async function boundedJson(response: Response): Promise<unknown> {
-  if (!response.ok || response.body === null) throw new Error(`Ollama HTTP ${response.status}`);
+  if (!response.ok || response.body === null) {
+    void response.body?.cancel().catch(() => {});
+    throw new Error(`Ollama HTTP ${response.status}`);
+  }
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -62,7 +67,7 @@ async function boundedJson(response: Response): Promise<unknown> {
       chunks.push(bytes);
     }
   } catch (error) {
-    await reader.cancel().catch(() => {});
+    void reader.cancel().catch(() => {});
     throw error;
   } finally {
     reader.releaseLock();
@@ -123,7 +128,7 @@ export async function runCondition(options: ConditionOptions): Promise<{ threads
         method: 'GET', redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS)]),
       });
       let running: unknown = null;
-      if (status.status >= 400) await status.body?.cancel();
+      if (status.status >= 400) void status.body?.cancel().catch(() => {});
       else running = await boundedJson(status);
       const models: unknown[] = typeof running === 'object' && running !== null && 'models' in running &&
         Array.isArray(running.models) ? running.models as unknown[] : [];
@@ -197,6 +202,7 @@ export async function runCondition(options: ConditionOptions): Promise<{ threads
     return { threads: options.threads, seconds, gpuStatus: cpuObserved ? 'CPU_OBSERVED' : 'UNKNOWN',
       ...(tokenCounts.length === 3 ? { tokenCounts } : {}) };
   } finally {
+    deadlineController.abort();
     clearTimeout(timer);
     await lock?.release();
   }

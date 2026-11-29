@@ -84,6 +84,41 @@ describe('autotune command', () => {
     expect(measured).not.toContainEqual({ batch: 32, concurrency: 2 });
   });
 
+  it.each([[1, 1, 10], [1, 1], [1, NaN, 1], [0, 1, 1]].map((values) => [values]))('does not prune using invalid measurement %s', async (invalid) => {
+    const measured: number[] = [];
+    await runAutotune(['--trust-local-ollama', '--profile', 'fast'], {
+      load: async () => ({ ...config, embedding: { ...config.embedding, ollamaNumThread: 8 } }),
+      hardware: async () => ({
+        os: 'test', architecture: 'x64', cpuModel: undefined, physicalCpus: 'UNKNOWN',
+        totalMemoryBytes: 1000, availableMemoryBytes: 500, client: { logicalCpus: 24 }, ollama: 'UNKNOWN',
+        pressure: { cpuSomeAvg10: null, memorySomeAvg10: null, ioSomeAvg10: null },
+      }),
+      benchmark: async (options) => {
+        measured.push(options.threads);
+        return { threads: options.threads, seconds: options.threads === 16 ? invalid : [2, 2, 2] };
+      },
+    });
+    expect(measured).toContain(4);
+  });
+
+  it('still prunes slower valid lower-resource candidates', async () => {
+    const measured: number[] = [];
+    await runAutotune(['--trust-local-ollama', '--profile', 'fast'], {
+      load: async () => ({ ...config, embedding: { ...config.embedding, ollamaNumThread: 8 } }),
+      hardware: async () => ({
+        os: 'test', architecture: 'x64', cpuModel: undefined, physicalCpus: 'UNKNOWN',
+        totalMemoryBytes: 1000, availableMemoryBytes: 500, client: { logicalCpus: 24 }, ollama: 'UNKNOWN',
+        pressure: { cpuSomeAvg10: null, memorySomeAvg10: null, ioSomeAvg10: null },
+      }),
+      benchmark: async (options) => {
+        measured.push(options.threads);
+        const value = options.threads === 16 ? 1 : 2;
+        return { threads: options.threads, seconds: [value, value, value] };
+      },
+    });
+    expect(measured).toEqual([16, 8]);
+  });
+
   it('fails closed when a loopback endpoint cannot be verified as a local Ollama service', async () => {
     const result = await runAutotune(['--trust-local-ollama'], {
       load: async () => config,

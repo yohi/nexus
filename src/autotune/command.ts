@@ -1,13 +1,14 @@
 import { loadConfig } from '../config/index.js';
 import { createRequire } from 'node:module';
+import path from 'node:path';
 import type { Config } from '../types/index.js';
 import { discoverHardware, type HardwareInfo } from './hardware.js';
 import { runCondition, type ConditionOptions } from './benchmark.js';
-import { chooseThreads, threadCandidates, type Profile, type ThreadMeasurement } from './recommendation.js';
+import { chooseThreads, threadCandidates, validThreadMeasurement, type Profile, type ThreadMeasurement } from './recommendation.js';
 
 type ResultStatus = 'RECOMMENDED' | 'KEEP_CURRENT' | 'INSUFFICIENT_EVIDENCE' |
   'UNSUPPORTED_ENVIRONMENT' | 'BUDGET_EXHAUSTED' | 'BENCHMARK_FAILED' | 'HOST_BUSY_STOP';
-interface Options { profile: Profile; format: 'text' | 'json' | 'shell'; maxSeconds: number; tuneBatch: boolean; trustLocal: boolean }
+interface Options { profile: Profile; format: 'text' | 'json' | 'shell'; maxSeconds: number; tuneBatch: boolean; trustLocal: boolean; projectRoot?: string }
 interface Dependencies {
   load?: () => Promise<Config>;
   hardware?: () => Promise<HardwareInfo>;
@@ -75,6 +76,7 @@ function parseOptions(args: string[]): Options {
     else if (arg === '--format' && (value === 'json' || value === 'shell' || value === 'text')) options.format = value;
     else if (arg === '--max-seconds' && value !== undefined && /^\d+$/.test(value) &&
       Number(value) >= 1 && Number(value) <= 3600) options.maxSeconds = Number(value);
+    else if (arg === '--project-root' && value !== undefined && !value.startsWith('--')) options.projectRoot = value;
     else throw new Error(`Invalid autotune argument: ${arg ?? ''}`);
   }
   return options;
@@ -167,7 +169,8 @@ export async function runAutotune(args: string[], deps: Dependencies = {}): Prom
   };
   let config: Config;
   try {
-    config = await withinDeadline((deps.load ?? (() => loadConfig({ projectRoot: process.cwd() })))(), deadline);
+    const rawRoot = (options.projectRoot ?? process.env.NEXUS_PROJECT_ROOT ?? '').trim();
+    config = await withinDeadline((deps.load ?? (() => loadConfig({ projectRoot: rawRoot ? path.resolve(rawRoot) : process.cwd() })))(), deadline);
   } catch (error) {
     if (!(error instanceof DeadlineError)) throw error;
     result.result = 'BUDGET_EXHAUSTED'; result.decision_reasons.push('Deadline expired while loading configuration.');
@@ -234,9 +237,14 @@ export async function runAutotune(args: string[], deps: Dependencies = {}): Prom
   for (const [index, threads] of candidates.entries()) {
     if (index >= 2 && threads !== baseline) {
       const observations = result.benchmark_results;
-      const best = Math.min(...observations.map((entry) => [...entry.seconds].sort((a, b) => a - b)[1] ?? Infinity));
-      const last = [...(observations[observations.length - 1]?.seconds ?? [])].sort((a, b) => a - b)[1];
-      if (last !== undefined && last > best / 0.95) {
+      const valid = observations.flatMap((entry) => {
+        const measurement = validThreadMeasurement(entry);
+        return measurement === undefined ? [] : [measurement];
+      });
+      const lastEntry = observations[observations.length - 1];
+      const last = lastEntry === undefined ? undefined : validThreadMeasurement(lastEntry);
+      const best = Math.min(...valid.map((entry) => entry.medianSeconds));
+      if (valid.length >= 2 && last !== undefined && last.medianSeconds > best / 0.95) {
         result.decision_reasons.push(`Skipped ${threads} threads after the lower-resource condition lost more than five percent.`);
         continue;
       }
@@ -348,7 +356,7 @@ export async function runAutotune(args: string[], deps: Dependencies = {}): Prom
 
 export async function main(args: string[], deps: Dependencies = {}): Promise<void> {
   if (args.length === 1 && (args[0] === '--help' || args[0] === '-h')) {
-    process.stdout.write('Usage: nexus autotune --trust-local-ollama [--profile eco|balanced|fast] [--format text|json|shell] [--tune-batch] [--max-seconds 1..3600]\n');
+    process.stdout.write('Usage: nexus autotune --trust-local-ollama [--project-root <path>] [--profile eco|balanced|fast] [--format text|json|shell] [--tune-batch] [--max-seconds 1..3600]\n');
     return;
   }
   const options = parseOptions(args);

@@ -256,6 +256,23 @@ describe("nexus CLI shutdown", () => {
     expect(output).toContain("autotune");
   });
 
+  it("keeps explicit server project-root ahead of the environment", async () => {
+    const previous = process.env.NEXUS_PROJECT_ROOT;
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      process.env.NEXUS_PROJECT_ROOT = "/environment-root";
+      mocks.admitStorageWriter.mockRejectedValue(new Error("stop before runtime"));
+      process.argv = [originalArgv[0] ?? "node", originalArgv[1] ?? "nexus", "--project-root", "/explicit-root"];
+      await import("../../../src/bin/nexus.js");
+      await vi.waitFor(() => expect(mocks.loadConfig).toHaveBeenCalledWith({ projectRoot: "/explicit-root" }));
+      expect(mocks.createRuntime).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(error).toHaveBeenCalled());
+    } finally {
+      if (previous === undefined) delete process.env.NEXUS_PROJECT_ROOT;
+      else process.env.NEXUS_PROJECT_ROOT = previous;
+    }
+  });
+
   it("dispatches autotune without starting the runtime", async () => {
     const autotune = vi.fn(async () => {});
     vi.doMock("../../../src/autotune/command.js", () => ({ main: autotune }));

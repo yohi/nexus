@@ -1,13 +1,42 @@
 import { createServer } from 'node:http';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { join, relative } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../../src/config/index.js';
 import { runAutotune } from '../../src/autotune/command.js';
 import { runCondition } from '../../src/autotune/benchmark.js';
 
 describe('autotune integration', () => {
+  it('loads the project root using CLI, environment, then working-directory precedence', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'nexus-autotune-roots-'));
+    const paths = ['cwd', 'env', 'explicit'].map((name) => join(root, name));
+    const oldRoot = process.env.NEXUS_PROJECT_ROOT;
+    const oldModel = process.env.NEXUS_EMBEDDING_MODEL;
+    const oldDimensions = process.env.NEXUS_EMBEDDING_DIMENSIONS;
+    try {
+      delete process.env.NEXUS_EMBEDDING_MODEL;
+      delete process.env.NEXUS_EMBEDDING_DIMENSIONS;
+      for (const [index, path] of paths.entries()) {
+        await mkdir(path, { recursive: true });
+        await writeFile(join(path, '.nexus.json'), JSON.stringify({ embedding: { model: `model-${index}`, dimensions: 100 + index } }));
+      }
+      vi.spyOn(process, 'cwd').mockReturnValue(paths[0] as string);
+      delete process.env.NEXUS_PROJECT_ROOT;
+      expect((await runAutotune([])).current_config.model).toBe('model-0');
+      process.env.NEXUS_PROJECT_ROOT = paths[1];
+      expect((await runAutotune([])).current_config.model).toBe('model-1');
+      const result = await runAutotune(['--project-root', relative(paths[0] as string, paths[2] as string)]);
+      expect(result.current_config).toMatchObject({ model: 'model-2', dimensions: 102 });
+    } finally {
+      vi.restoreAllMocks();
+      if (oldRoot === undefined) delete process.env.NEXUS_PROJECT_ROOT; else process.env.NEXUS_PROJECT_ROOT = oldRoot;
+      if (oldModel === undefined) delete process.env.NEXUS_EMBEDDING_MODEL; else process.env.NEXUS_EMBEDDING_MODEL = oldModel;
+      if (oldDimensions === undefined) delete process.env.NEXUS_EMBEDDING_DIMENSIONS; else process.env.NEXUS_EMBEDDING_DIMENSIONS = oldDimensions;
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it('measures a mock Ollama service without modifying the project or starting a runtime', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'nexus-autotune-test-'));
     const proxyKeys = ['HTTP_PROXY', 'http_proxy', 'HTTPS_PROXY', 'https_proxy', 'ALL_PROXY', 'all_proxy', 'NO_PROXY', 'no_proxy'];

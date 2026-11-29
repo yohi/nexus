@@ -12,6 +12,8 @@ Ollama公式FAQの [Cloud機能の無効化](https://github.com/ollama/ollama/bl
 
 設定は通常のNexusと同じ設定ファイル・環境変数の優先順位で解決します。サーバー側のCPU affinity、cgroup、メモリ制限は不明として扱います。クライアント側の値だけではOllamaの安全性や最適性を保証できません。
 
+対象Project Rootは `--project-root <path>`、`NEXUS_PROJECT_ROOT`、カレントディレクトリの順に選択します。相対パスはカレントディレクトリから解決します。
+
 ## 実行
 
 ```bash
