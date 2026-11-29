@@ -154,6 +154,7 @@ export async function runCondition(options: ConditionOptions): Promise<{ threads
       let tokenCountAvailable = true;
       const conditionAbort = new AbortController();
       const combined = AbortSignal.any([signal, conditionAbort.signal]);
+      let firstFailure: { reason: unknown } | undefined;
       const worker = async (): Promise<void> => {
         while (next < batches.length) {
           const batch = batches[next++];
@@ -180,11 +181,14 @@ export async function runCondition(options: ConditionOptions): Promise<{ threads
           } else tokenCountAvailable = false;
         }
       };
-      const results = await Promise.allSettled(Array.from({ length: Math.min(options.concurrency, batches.length) }, async () => {
-        try { await worker(); } catch (error) { conditionAbort.abort(); throw error; }
+      await Promise.allSettled(Array.from({ length: Math.min(options.concurrency, batches.length) }, async () => {
+        try { await worker(); } catch (error) {
+          firstFailure ??= { reason: error };
+          conditionAbort.abort();
+          throw error;
+        }
       }));
-      const failure = results.find((result) => result.status === 'rejected');
-      if (failure?.status === 'rejected') throw failure.reason as unknown;
+      if (firstFailure !== undefined) throw firstFailure.reason;
       return { seconds: (performance.now() - start) / 1000, tokens: tokenCountAvailable ? tokens : undefined };
     };
     const warmup = await run();

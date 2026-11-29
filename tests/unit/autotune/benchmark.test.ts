@@ -253,4 +253,24 @@ describe('bounded benchmark', () => {
     });
     expect(maximum).toBe(2);
   });
+
+  it('preserves the original error when aborting another concurrent worker', async () => {
+    const fetcher: typeof fetch = async (url, init) => {
+      if (String(url).endsWith('/api/tags')) return tags();
+      if (String(url).endsWith('/api/ps')) return Response.json({ models: [{ name: 'mock', size: 100, size_vram: 0 }] });
+      const body = JSON.parse(String(init?.body)) as { input: string[] };
+      if (body.input[0] === 'one') {
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+        });
+      }
+      return Response.json({ model: 'other', embeddings: [[1, 2]] });
+    };
+
+    await expect(runCondition({
+      url: 'http://127.0.0.1:11434', model: 'mock', dimensions: 2, threads: 1,
+      inputs, batchSize: 1, concurrency: 2, deadline: Date.now() + 5000,
+      fetcher, lock: async () => ({ release: async () => {} }),
+    })).rejects.toThrow('Ollama model mismatch');
+  });
 });
