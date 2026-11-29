@@ -365,10 +365,10 @@ export async function runAutotune(args: string[], deps: Dependencies = {}): Prom
       const validMedian = (entry: AutotuneResult['benchmark_results'][number]): number | undefined =>
         entry.exclusion_reason === null && entry.median_seconds !== null ? entry.median_seconds : undefined;
       const currentMeasurement = result.benchmark_results.find((entry) =>
-        entry.threads === current.ollamaNumThread && entry.batch_size === current.batchSize &&
+        entry.phase === 'batch' && entry.threads === current.ollamaNumThread && entry.batch_size === current.batchSize &&
         entry.concurrency === current.maxConcurrency);
       const selectedMeasurement = result.benchmark_results.find((entry) =>
-        entry.threads === result.recommendation?.threads && entry.batch_size === chosen.batch_size &&
+        entry.phase === 'batch' && entry.threads === result.recommendation?.threads && entry.batch_size === chosen.batch_size &&
         entry.concurrency === chosen.concurrency);
       const currentMedian = currentMeasurement === undefined ? undefined : validMedian(currentMeasurement);
       const selectedMedian = selectedMeasurement === undefined ? undefined : validMedian(selectedMeasurement);

@@ -102,6 +102,30 @@ describe('autotune command', () => {
     expect(result.expected_effect.throughput_ratio_to_current).toBe(2);
   });
 
+  it('uses the batch-phase measurement for the selected batch condition effect', async () => {
+    let calls = 0;
+    const result = await runAutotune(['--trust-local-ollama', '--tune-batch', '--profile', 'fast'], {
+      load: () => Promise.resolve({
+        ...config,
+        embedding: { ...config.embedding, ollamaNumThread: 4, batchSize: 32, maxConcurrency: 1 },
+      }),
+      hardware: () => Promise.resolve({
+        os: 'test', architecture: 'x64', cpuModel: undefined, physicalCpus: 'UNKNOWN',
+        totalMemoryBytes: 1000, availableMemoryBytes: 500, client: { logicalCpus: 4 }, ollama: 'UNKNOWN',
+        pressure: { cpuSomeAvg10: null, memorySomeAvg10: null, ioSomeAvg10: null },
+      }),
+      localService: () => Promise.resolve(true),
+      benchmark: (options) => {
+        calls++;
+        const seconds = calls <= 3 ? 2 : options.batchSize === 16 && options.concurrency === 1 ? 1 : 2;
+        return Promise.resolve({ threads: options.threads, seconds: [seconds, seconds, seconds] });
+      },
+    });
+
+    expect(result.recommendation).toMatchObject({ threads: 4, batch_size: 16, concurrency: 1 });
+    expect(result.expected_effect.throughput_ratio_to_current).toBe(2);
+  });
+
   it('keeps candidate threads in descending order when inserting the current setting', async () => {
     const measured: number[] = [];
     await runAutotune(['--trust-local-ollama', '--profile', 'fast'], {
