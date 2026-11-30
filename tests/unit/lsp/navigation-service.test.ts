@@ -649,16 +649,30 @@ describe('LspNavigationService same-URI request lock', () => {
   it('rereads on acquiring the lock instead of syncing a pre-lock stale snapshot', async () => {
     const { service, provider, root } = await createHarness();
     const holdGate = deferred();
+    const aWaitingForLock = deferred();
     provider.navigateImpl = async (input) => {
       if (input.uri === uriOf(root, 'src/b.ts')) await holdGate.promise;
       return null;
     };
+    const lockableService = service as unknown as {
+      underLocks: (
+        uri: string,
+        signal: AbortSignal | undefined,
+        body: () => Promise<Awaited<ReturnType<typeof service.navigate>>>,
+      ) => Promise<Awaited<ReturnType<typeof service.navigate>>>;
+    };
+    const underLocks = lockableService.underLocks.bind(service);
+    vi.spyOn(lockableService, 'underLocks').mockImplementation((uri, signal, body) => {
+      const pending = underLocks(uri, signal, body);
+      if (uri === uriOf(root, 'src/a.ts')) aWaitingForLock.resolve();
+      return pending;
+    });
     // X holds the runtime gate on another URI.
     const x = service.navigate({ kind: 'definition', args: fileArgs('src/b.ts', 2, 21) });
     await waitForNavigationCount(provider, 1);
     // A captures its pre-lock view of v1 and waits.
     const a = service.navigate({ kind: 'definition', args: fileArgs('src/a.ts', 1, 16) });
-    await new Promise<void>((resolve) => setTimeout(resolve, 5));
+    await aWaitingForLock.promise;
     const v2 = 'export function alpha(): number {\n  return 22;\n}\n';
     await write(root, 'src/a.ts', v2);
     // B (same URI) starts after the change and sees v2.
