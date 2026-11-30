@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.11.0](https://github.com/yohi/nexus/compare/v2.10.1...v2.11.0) (2026-11-30)
+
+
+### Features
+
+* 信頼宣言付きEmbedding Autotune CLIを追加 ([76c9d92](https://github.com/yohi/nexus/commit/76c9d92138ea0afbd90f62034df14bbd568d64c3))
+* 信頼宣言付き埋め込み自動調整CLIを追加 ([5a956d6](https://github.com/yohi/nexus/commit/5a956d6f7f707d1d2607ee523a741376133dad88))
+
+
+### Bug Fixes
+
+* Autotuneの設定解決と測定安全性を是正 ([593e948](https://github.com/yohi/nexus/commit/593e94808adf0b9ac6ca3cdd7a4faf030bbea4ac))
+* autotuneレビュー指摘を修正 ([eeae1be](https://github.com/yohi/nexus/commit/eeae1be4a9e6b26590ec924bd898fdcb7eb3a112))
+* autotune効果をバッチ測定から算出 ([460b21d](https://github.com/yohi/nexus/commit/460b21d74bdce93b38502a7e28f4d5f3b909c51a))
+* **ci:** Bitbucketデプロイ依存の実行を制限 ([2f687b1](https://github.com/yohi/nexus/commit/2f687b133e8d50dd9182b568a31f409f4bcca2bc))
+* **ci:** Bitbucketデプロイ依存の実行を制限 ([33a45d4](https://github.com/yohi/nexus/commit/33a45d48bdcb2b99dc6b9f3c97e77b3315cc75c3))
+* LSPロック競合テストを安定化 ([acf84c8](https://github.com/yohi/nexus/commit/acf84c83df8d1e561d96ba3f79fb3d6718d02cc8))
+* LSPロック競合テストを安定化 ([883665e](https://github.com/yohi/nexus/commit/883665e5f0e76c3b070abc4677d4ef444be7e0df))
+* コールドスタート後のCPU実行判定を修正 ([522b591](https://github.com/yohi/nexus/commit/522b59138f5cc2b20521ca0c6359ea5e2943175d))
+* バッチ調整失敗時の結果を整合 ([9409a7d](https://github.com/yohi/nexus/commit/9409a7d4b85444cbce3bb94ce88d702a7af7589d))
+* 並列ベンチマークで根本エラーを保持 ([53adf84](https://github.com/yohi/nexus/commit/53adf8471060f0cb69ae3794150e77781cae5e3e))
+
 ## [2.10.1](https://github.com/yohi/nexus/compare/v2.10.0...v2.10.1) (2026-11-28)
 
 
