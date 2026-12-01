@@ -43,7 +43,8 @@ export function cacheAccountingFailures(events: readonly RuntimeEvent[]): readon
   for (const batch of batches.values()) {
     if (batch.submitted !== 1 || batch.finished !== 1) failures.add('missing_embedding_outcome');
   }
-  if (misses !== inputs) failures.add('cache_accounting_mismatch');
+  // Same-key misses in one window are embedded once, so submitted inputs may be fewer than misses.
+  if (inputs > misses) failures.add('cache_accounting_mismatch');
   return [...failures];
 }
 

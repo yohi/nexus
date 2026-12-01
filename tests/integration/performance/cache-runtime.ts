@@ -28,7 +28,7 @@ class CountingProvider implements EmbeddingProvider {
   healthCheck(): Promise<boolean> { return this.provider.healthCheck(); }
 }
 
-export async function createCacheRuntime(root: string, model: string) {
+export async function createCacheRuntime(root: string, model: string, options: { omitCacheIdentity?: boolean } = {}) {
   const metadataStore = new SqliteMetadataStore({ databasePath: join(root, 'cache.db') });
   const vectorStore = new LanceVectorStore({ dbPath: join(root, `vectors-${model}`), dimensions: 128 });
   try {
@@ -44,7 +44,7 @@ export async function createCacheRuntime(root: string, model: string) {
     const metrics = new MetricsCollector({ projectName: 'cache-test' });
     const pipeline = new IndexPipeline({
       metadataStore, vectorStore, chunker, embeddingProvider: provider,
-      embeddingConfig: { ...syntheticEmbeddingConfig, model }, pluginRegistry: registry,
+      ...(options.omitCacheIdentity === true ? {} : { embeddingConfig: { ...syntheticEmbeddingConfig, model } }), pluginRegistry: registry,
       metricsHooks: metrics, observer: { onEvent: (event) => { events.push(event); } },
       structuredIndexCoordinator: new StructuredIndexCoordinator({ metadataStore, vectorStore, chunker,
         projectWriteCoordinator: new ProjectWriteCoordinator(), config: { embedding: { dimensions: 128 } } }),

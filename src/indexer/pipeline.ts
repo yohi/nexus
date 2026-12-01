@@ -1007,14 +1007,30 @@ export class IndexPipeline implements IIndexPipeline {
     const failedFilePaths = new Set<string>();
     if (trueMisses.length > 0) {
       try {
-        const missTexts = trueMisses.map((m) => m.text);
+        // Collapse misses that share the same compatibility key so each unique input is embedded once.
+        // Misses without a key (no cache identity) are never merged.
+        const uniqueMisses: typeof trueMisses = [];
+        const missSlots: number[] = [];
+        const slotByKey = new Map<string, number>();
+        for (const miss of trueMisses) {
+          const existing = miss.hash === undefined ? undefined : slotByKey.get(miss.hash);
+          if (existing !== undefined) {
+            missSlots.push(existing);
+            continue;
+          }
+          const slot = uniqueMisses.length;
+          uniqueMisses.push(miss);
+          missSlots.push(slot);
+          if (miss.hash !== undefined) slotByKey.set(miss.hash, slot);
+        }
+        const missTexts = uniqueMisses.map((m) => m.text);
         const freshEmbeddings = await runRuntimeDiagnosticStage('S07_embedding_cache', async () => {
           this.diagnosticCounter('S07_embedding_cache', 'index.embedding_batches_attempted', 1, 'batches', 'attempted');
           this.diagnosticCounter('S07_embedding_cache', 'index.embedding_inputs_submitted', missTexts.length, 'items', 'attempted');
           let embeddings: number[][];
           try {
             embeddings = await observeEmbeddingBatch(this.options.observer,
-              () => trueMisses.map((miss) => embeddingInputIdentity(origins[miss.index], miss.hash)),
+              () => uniqueMisses.map((miss) => embeddingInputIdentity(origins[miss.index], miss.hash)),
               () => this.options.embeddingProvider.embed(missTexts, this.abortController.signal));
           } catch (error) {
             this.diagnosticCounter('S07_embedding_cache', 'index.embedding_batches_failed', 1, 'batches', 'failed');
@@ -1042,13 +1058,16 @@ export class IndexPipeline implements IIndexPipeline {
         }
         // Write fresh embeddings back into resolvedEmbeddings and both caches.
         const l2Entries: EmbeddingCacheEntry[] = [];
+        const persistedSlots = new Set<number>();
         for (const [k, miss] of trueMisses.entries()) {
-          const vec = freshEmbeddings[k];
-          if (vec === undefined) {
+          const slot = missSlots[k];
+          const vec = slot === undefined ? undefined : freshEmbeddings[slot];
+          if (slot === undefined || vec === undefined) {
             continue;
           }
           resolvedEmbeddings[miss.index] = vec;
-          if (miss.hash !== undefined) {
+          if (miss.hash !== undefined && !persistedSlots.has(slot)) {
+            persistedSlots.add(slot);
             this.setL1Cache(miss.hash, vec);
             l2Entries.push({ hash: miss.hash, vector: vec });
           }

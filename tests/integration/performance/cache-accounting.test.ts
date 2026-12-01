@@ -24,23 +24,31 @@ const events = ['a.ts', 'b.ts'].map((filePath) => ({
 }));
 
 describe('real cache occurrence and provider accounting', () => {
-  it('counts one terminal outcome per origin occurrence and one mixed provider call without deduplication', async () => {
+  it('counts one terminal outcome per origin occurrence and one deduplicated provider call per window', async () => {
     const runtime = await createCacheRuntime(await temporaryRoot(), 'identity-a');
     try {
       await runtime.pipeline.processEvents(events, () => Promise.resolve(source));
       expect(summarizeCacheEvents(runtime.events)).toMatchObject({
-        outcomes: { l1_hit: 0, l2_hit: 0, miss: 6 }, providerCalls: 1, submittedInputs: 6,
-        distinctProviderKeys: 2, crossOriginSharedKeys: 1,
-        providerInputsByOrigin: { legacy: 4, structured: 2 },
+        outcomes: { l1_hit: 0, l2_hit: 0, miss: 6 }, providerCalls: 1, submittedInputs: 2,
+        distinctProviderKeys: 2, crossOriginSharedKeys: 0,
+        providerInputsByOrigin: { legacy: 2, structured: 0 },
       });
       expect(runtime.provider.calls).toBe(1);
-      expect(runtime.provider.batchSizes).toEqual([6]);
+      expect(runtime.provider.batchSizes).toEqual([2]);
       const functionDigest = createHash('sha256').update('export function repeated() { return 1; }').digest('hex');
       const importDigest = createHash('sha256').update("import './dependency.js';").digest('hex');
-      expect(runtime.provider.inputDigests).toEqual([[functionDigest, importDigest, functionDigest,
-        functionDigest, importDigest, functionDigest]]);
+      expect(runtime.provider.inputDigests).toEqual([[functionDigest, importDigest]]);
       const metrics = await runtime.metrics.registry.metrics();
       expect(metrics).toMatch(/nexus_embedding_cache_lookups_total\{[^\n]*outcome="miss"[^\n]*\} 6/);
+    } finally { await runtime.close(); }
+  });
+
+  it('never merges inputs when no cache identity is available', async () => {
+    const runtime = await createCacheRuntime(await temporaryRoot(), 'identity-a', { omitCacheIdentity: true });
+    try {
+      await runtime.pipeline.processEvents(events, () => Promise.resolve(source));
+      expect(runtime.provider.calls).toBe(1);
+      expect(runtime.provider.batchSizes).toEqual([6]);
     } finally { await runtime.close(); }
   });
 
