@@ -3,69 +3,61 @@ import { getObservationContext } from '../../../../src/observability/runtime-obs
 import { observeRuntimeWork } from '../../../../src/observability/runtime-work.js';
 import { OutcomeCollector } from '../../../benchmarks/performance/outcomes.js';
 
+type ProcessEventIdentity = {
+  readonly context: NonNullable<ReturnType<typeof getObservationContext>>;
+  readonly workId: string;
+  readonly time: number;
+};
+
+async function collectProcessOutcome(
+  record: (collector: OutcomeCollector, identity: ProcessEventIdentity) => void,
+) {
+  const collector = new OutcomeCollector();
+  await collector.run('request', () => observeRuntimeWork(collector, 'process_events', () => {
+    const context = getObservationContext();
+    if (context?.workId === undefined) throw new Error('work context required');
+    record(collector, { context, workId: context.workId, time: 1 });
+    return Promise.resolve();
+  }));
+  return collector.seal('request');
+}
+
 describe('provider accounting admission', () => {
   it('rejects missing provider batch completion even when indexing work fulfilled', async () => {
-    const collector = new OutcomeCollector();
-    await collector.run('request', async () => {
-      await observeRuntimeWork(collector, 'process_events', () => {
-        const context = getObservationContext();
-        if (context?.workId === undefined) throw new Error('work context required');
-        const identity = { context, workId: context.workId, time: 1 };
-        const input = { origin: 'legacy' as const, keyDigest: 'a'.repeat(64) };
-        collector.onEvent({ ...identity, kind: 'cache_lookup', outcome: 'miss', input });
-        collector.onEvent({ ...identity, kind: 'embedding_batch_submitted', batchId: 'batch', entries: [input] });
-        return Promise.resolve();
-      });
-      expect((await collector.seal('request')).failures).toContain('missing_embedding_outcome');
+    const outcome = await collectProcessOutcome((collector, identity) => {
+      const input = { origin: 'legacy' as const, keyDigest: 'a'.repeat(64) };
+      collector.onEvent({ ...identity, kind: 'cache_lookup', outcome: 'miss', input });
+      collector.onEvent({ ...identity, kind: 'embedding_batch_submitted', batchId: 'batch', entries: [input] });
     });
+    expect(outcome.failures).toContain('missing_embedding_outcome');
   });
 
   it('rejects lookup and provider occurrence disagreement', async () => {
-    const collector = new OutcomeCollector();
-    await collector.run('request', async () => {
-      await observeRuntimeWork(collector, 'process_events', () => {
-        const context = getObservationContext();
-        if (context?.workId === undefined) throw new Error('work context required');
-        const identity = { context, workId: context.workId, time: 1 };
-        collector.onEvent({ ...identity, kind: 'embedding_batch_submitted', batchId: 'batch',
-          entries: [{ origin: 'structured', keyDigest: 'b'.repeat(64) }] });
-        collector.onEvent({ ...identity, kind: 'embedding_batch_finished', batchId: 'batch', outcome: 'fulfilled' });
-        return Promise.resolve();
-      });
-      expect((await collector.seal('request')).failures).toContain('cache_accounting_mismatch');
+    const outcome = await collectProcessOutcome((collector, identity) => {
+      const input = { origin: 'structured' as const, keyDigest: 'b'.repeat(64) };
+      collector.onEvent({ ...identity, kind: 'embedding_batch_submitted', batchId: 'batch', entries: [input] });
+      collector.onEvent({ ...identity, kind: 'embedding_batch_finished', batchId: 'batch', outcome: 'fulfilled' });
     });
+    expect(outcome.failures).toContain('cache_accounting_mismatch');
   });
 
   it('rejects cache misses when no provider inputs were submitted', async () => {
-    const collector = new OutcomeCollector();
-    await collector.run('request', async () => {
-      await observeRuntimeWork(collector, 'process_events', () => {
-        const context = getObservationContext();
-        if (context?.workId === undefined) throw new Error('work context required');
-        collector.onEvent({ context, workId: context.workId, time: 1, kind: 'cache_lookup', outcome: 'miss',
-          input: { origin: 'legacy', keyDigest: 'a'.repeat(64) } });
-        return Promise.resolve();
-      });
-      expect((await collector.seal('request')).failures).toContain('cache_accounting_mismatch');
+    const outcome = await collectProcessOutcome((collector, identity) => {
+      collector.onEvent({ ...identity, kind: 'cache_lookup', outcome: 'miss',
+        input: { origin: 'legacy', keyDigest: 'a'.repeat(64) } });
     });
+    expect(outcome.failures).toContain('cache_accounting_mismatch');
   });
 
   it('accepts deduplicated provider inputs for same-key misses', async () => {
-    const collector = new OutcomeCollector();
-    await collector.run('request', async () => {
-      await observeRuntimeWork(collector, 'process_events', () => {
-        const context = getObservationContext();
-        if (context?.workId === undefined) throw new Error('work context required');
-        const identity = { context, workId: context.workId, time: 1 };
-        const input = { origin: 'legacy' as const, keyDigest: 'a'.repeat(64) };
-        collector.onEvent({ ...identity, kind: 'cache_lookup', outcome: 'miss', input });
-        collector.onEvent({ ...identity, kind: 'cache_lookup', outcome: 'miss', input });
-        collector.onEvent({ ...identity, kind: 'embedding_batch_submitted', batchId: 'batch', entries: [input] });
-        collector.onEvent({ ...identity, kind: 'embedding_batch_finished', batchId: 'batch', outcome: 'fulfilled' });
-        return Promise.resolve();
-      });
-      expect((await collector.seal('request')).status).toBe('valid');
+    const outcome = await collectProcessOutcome((collector, identity) => {
+      const input = { origin: 'legacy' as const, keyDigest: 'a'.repeat(64) };
+      collector.onEvent({ ...identity, kind: 'cache_lookup', outcome: 'miss', input });
+      collector.onEvent({ ...identity, kind: 'cache_lookup', outcome: 'miss', input });
+      collector.onEvent({ ...identity, kind: 'embedding_batch_submitted', batchId: 'batch', entries: [input] });
+      collector.onEvent({ ...identity, kind: 'embedding_batch_finished', batchId: 'batch', outcome: 'fulfilled' });
     });
+    expect(outcome.status).toBe('valid');
   });
 
   it('waits for an in-flight provider batch before deciding whether its terminal evidence is missing', async () => {
