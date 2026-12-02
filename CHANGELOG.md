@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.11.1](https://github.com/yohi/nexus/compare/v2.11.0...v2.11.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* Cache Accountingの互換キーとwork単位の整合性を検証 ([dda4c7a](https://github.com/yohi/nexus/commit/dda4c7a1891733b1bfa5e9a245d5dd061bb33865))
+* Cache Accountingの互換キー単位の整合性検証を強化 ([9564259](https://github.com/yohi/nexus/commit/95642593b92d06c01702e1e6fbf5fd4c4ae9647d))
+* **deps:** 本番依存の脆弱性を修正 ([9a3b88f](https://github.com/yohi/nexus/commit/9a3b88f4bea5b8cc4950519fb4478dd49e0434a7))
+* キャッシュmiss時の入力欠落を検出 ([e378f72](https://github.com/yohi/nexus/commit/e378f72f93c7fe394ee602cfa15dd15dbabea473))
+
+
+### Performance Improvements
+
+* **indexer:** 埋め込み入力を同一ウィンドウ内で重複排除 ([ee7e329](https://github.com/yohi/nexus/commit/ee7e3298825d3320d248b46fb230316e334473e4))
+* **indexer:** 埋め込み入力を同一ウィンドウ内で重複排除 ([cdbdf01](https://github.com/yohi/nexus/commit/cdbdf0122548515526df5b89eca9a69488fd0dbe)), closes [#299](https://github.com/yohi/nexus/issues/299)
+
 ## [2.11.0](https://github.com/yohi/nexus/compare/v2.10.1...v2.11.0) (2026-11-30)
 
 
