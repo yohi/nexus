@@ -36,6 +36,38 @@ describe('provider accounting admission', () => {
     });
   });
 
+  it('rejects cache misses when no provider inputs were submitted', async () => {
+    const collector = new OutcomeCollector();
+    await collector.run('request', async () => {
+      await observeRuntimeWork(collector, 'process_events', () => {
+        const context = getObservationContext();
+        if (context?.workId === undefined) throw new Error('work context required');
+        collector.onEvent({ context, workId: context.workId, time: 1, kind: 'cache_lookup', outcome: 'miss',
+          input: { origin: 'legacy', keyDigest: 'a'.repeat(64) } });
+        return Promise.resolve();
+      });
+      expect((await collector.seal('request')).failures).toContain('cache_accounting_mismatch');
+    });
+  });
+
+  it('accepts deduplicated provider inputs for same-key misses', async () => {
+    const collector = new OutcomeCollector();
+    await collector.run('request', async () => {
+      await observeRuntimeWork(collector, 'process_events', () => {
+        const context = getObservationContext();
+        if (context?.workId === undefined) throw new Error('work context required');
+        const identity = { context, workId: context.workId, time: 1 };
+        const input = { origin: 'legacy' as const, keyDigest: 'a'.repeat(64) };
+        collector.onEvent({ ...identity, kind: 'cache_lookup', outcome: 'miss', input });
+        collector.onEvent({ ...identity, kind: 'cache_lookup', outcome: 'miss', input });
+        collector.onEvent({ ...identity, kind: 'embedding_batch_submitted', batchId: 'batch', entries: [input] });
+        collector.onEvent({ ...identity, kind: 'embedding_batch_finished', batchId: 'batch', outcome: 'fulfilled' });
+        return Promise.resolve();
+      });
+      expect((await collector.seal('request')).status).toBe('valid');
+    });
+  });
+
   it('waits for an in-flight provider batch before deciding whether its terminal evidence is missing', async () => {
     const collector = new OutcomeCollector();
     await collector.run('request', async () => {
