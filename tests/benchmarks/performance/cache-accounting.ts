@@ -15,19 +15,32 @@ export const cacheAccountingSchema = z.object({
 }).strict().readonly();
 export type CacheAccounting = z.infer<typeof cacheAccountingSchema>;
 
+type KeyCounts = Map<string | undefined, number>;
+
 export function cacheAccountingFailures(events: readonly RuntimeEvent[]): readonly string[] {
   const failures = new Set<string>();
   const batches = new Map<string, { submitted: number; finished: number; workId: string }>();
-  let misses = 0;
-  let inputs = 0;
+  const accountingByWork = new Map<string, { misses: KeyCounts; inputs: KeyCounts }>();
+  const record = (workId: string, kind: 'misses' | 'inputs', key: string | undefined) => {
+    const accounting = accountingByWork.get(workId) ??
+      { misses: new Map<string | undefined, number>(), inputs: new Map<string | undefined, number>() };
+    const counts = accounting[kind];
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    accountingByWork.set(workId, accounting);
+  };
   for (const event of events) {
     switch (event.kind) {
-      case 'cache_lookup': if (event.outcome === 'miss') misses += 1; break;
+      case 'cache_lookup':
+        if (event.outcome === 'miss') record(event.workId, 'misses', event.input.keyDigest);
+        break;
       case 'embedding_batch_submitted': case 'embedding_batch_finished': {
         const batch = batches.get(event.batchId) ?? { submitted: 0, finished: 0, workId: event.workId };
         if (batch.workId !== event.workId) failures.add('inconsistent_embedding_work');
         switch (event.kind) {
-          case 'embedding_batch_submitted': batch.submitted += 1; inputs += event.entries.length; break;
+          case 'embedding_batch_submitted':
+            batch.submitted += 1;
+            for (const entry of event.entries) record(event.workId, 'inputs', entry.keyDigest);
+            break;
           case 'embedding_batch_finished': batch.finished += 1; break;
           default: assertNever(event);
         }
@@ -43,8 +56,19 @@ export function cacheAccountingFailures(events: readonly RuntimeEvent[]): readon
   for (const batch of batches.values()) {
     if (batch.submitted !== 1 || batch.finished !== 1) failures.add('missing_embedding_outcome');
   }
-  // Same-key misses in one window are embedded once, but any miss must still submit an input.
-  if (inputs > misses || (misses > 0 && inputs === 0)) failures.add('cache_accounting_mismatch');
+  // No window ID is available: enforce per-work, per-key bounds, not exact window multiplicity.
+  // Keyless misses cannot be deduplicated; keyed misses may share inputs across origins.
+  for (const { misses, inputs } of accountingByWork.values()) {
+    for (const [key, missCount] of misses) {
+      const inputCount = inputs.get(key) ?? 0;
+      if (key === undefined ? inputCount !== missCount : inputCount === 0 || inputCount > missCount) {
+        failures.add('cache_accounting_mismatch');
+      }
+    }
+    for (const key of inputs.keys()) {
+      if (!misses.has(key)) failures.add('cache_accounting_mismatch');
+    }
+  }
   return [...failures];
 }
 
