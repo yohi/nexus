@@ -339,3 +339,56 @@ Owner decisions required before implementation:
 | D-4 | `index_status` exposure | State enum + reason code only |
 | D-5 | Orphan scope cleanup | Documented manual deletion now; tooling later |
 | D-6 | Delivery scope | Opt-in for all providers (docs recommend Ollama) |
+
+## 14. Owner notes for implementation (APPROVE_WITH_NOTES, 2026-12-09)
+
+Design and plan approved with notes; D-1 … D-6 approved (D-2 amended below); Tasks 1–8 approved for direct
+execution; initial enablement opt-in; default enablement and M5 not approved. These notes take precedence over
+§5–§11 where they differ.
+
+### F-001 — Storage safety boundary (Tasks 2–4)
+
+- A `.git`/`commondir` reference alone does not establish a scope. The resolved common dir must be a real
+  directory owned by the process uid containing `HEAD` and `objects/`. For a linked worktree, the back-reference
+  `<gitdir>/gitdir` must point to the worktree's own `.git` file (Git's two-way link). Anything unverifiable →
+  `inactive(scope_unavailable)`.
+- `cache.db`, `cache.db-wal`, `cache.db-shm`, when present, must be regular files (not symlinks), owned by the
+  process uid, without group/other permission bits, and with link count 1 (no hardlinks).
+- Path overlap is decided on canonical real paths (existing ancestor resolved with `realpath`) **before** any
+  directory or file is created.
+- An existing database is first opened read-only and its `user_version` and `meta` schema/encoding are verified
+  before any write, pragma change or WAL switch. A new database is created with exclusive create (`0600`).
+- The opened database's device/inode is re-checked before publication and GC; deletion or replacement of the
+  database or its directory while running → `degraded(replaced)`.
+- Complete defence against arbitrary tampering by the same uid is not a requirement.
+- Every unsafe or unverifiable condition disables only the shared tier; Nexus continues normally.
+
+### F-002 — Capacity and GC (Tasks 4–5)
+
+- Defaults 2 GiB / 90 days. `maxBytes` is a **soft limit on SQLite logical usage**
+  `(page_count − freelist_count) × page_size`; it is not a hard bound on file size or WAL.
+- While logical usage exceeds `maxBytes`, new publication is skipped (`publish_skipped`, reason capacity) and GC
+  runs incrementally.
+- Per GC round: at most one delete transaction of ≤ 2,000 rows and `PRAGMA incremental_vacuum(1024)`; rounds at
+  most once per 60 s per runtime.
+- Rows unused for more than `maxUnusedDays` are deleted even when under the limit.
+- GC/capacity failures are counted and never fail indexing; storage errors degrade the tier as in §7.4.
+
+### F-003 — Pipeline integration (Tasks 6–7)
+
+- Shared hits are written to local L2 even when no provider call happens.
+- Chunk ↔ vector correspondence is preserved for mixed shared hits and misses.
+- Provider failures keep the existing failure handling and DLQ contract; nothing is published for failed work.
+- Publication happens only after the local L2 write succeeded; local L2 write errors propagate exactly as today
+  and are never swallowed as shared-tier failures.
+- Writer-lease verification is kept; integrity recovery stops shared lookup, publication and write-through.
+- Each chunk occurrence has exactly one terminal outcome (`l1_hit`, `l2_hit`, `shared_hit` or `miss`), consistent
+  across observer, diagnostic counters, metrics and benchmark accounting.
+- Decoded float32 vectors are re-checked for dimensions and finiteness before use.
+
+### F-004 — Publication and concurrency tests (Tasks 4, 8)
+
+- `SQLITE_BUSY` publication skips are a normal degradation; concurrency tests do not require every key to be
+  stored, only that stored rows are uncorrupted, unique and never overwritten.
+- `ON CONFLICT DO NOTHING` outcomes are reported as conflicts with existing keys (`publish_conflict`), not as
+  content divergence; divergence is never claimed without comparing vectors.
