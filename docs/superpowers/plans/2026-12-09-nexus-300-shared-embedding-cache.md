@@ -39,8 +39,10 @@ local write. All shared failures degrade to today's L1 → L2 → provider path.
   (Task 3 test `ignores memory vector storage in overlap checks`).
 - Integrity recovery in progress: no shared lookup, publish or write-through (Task 6 test
   `bypasses the shared tier during integrity recovery`).
-- `NEXUS_SHARED_EMBEDDING_CACHE=1` or `TRUE`: rejected as a configuration error with the accepted values named,
-  not silently treated as false (Task 1 test `rejects non-boolean env values`).
+- `NEXUS_SHARED_EMBEDDING_CACHE=yes`, `on` or `enabled`: rejected as a configuration error with the accepted values
+  named, not silently treated as false (Task 1 test `rejects non-boolean env values`). Accepted values follow the
+  existing `asBoolean` contract (`true`/`false`/`1`/`0`, case-insensitive); an empty value means unspecified
+  (implementation ruling, Task 1).
 
 ---
 
@@ -64,7 +66,8 @@ local write. All shared failures degrade to today's L1 → L2 → provider path.
   - `defaults shared embedding cache to disabled` → `config.embeddingCache?.shared` equals `{ enabled: false, directory: null, maxBytes: 2147483648, maxUnusedDays: 90 }`.
   - `reads embeddingCache.shared from .nexus.json` (enabled true, directory `/abs/dir`, maxBytes 67108864, maxUnusedDays 7).
   - `env overrides file for shared cache` (`NEXUS_SHARED_EMBEDDING_CACHE=false`, `_DIR`, `_MAX_BYTES`).
-  - `rejects non-boolean env values` for `1`, `TRUE`, `yes` → throws message containing `true` and `false`.
+  - `rejects non-boolean env values` for `yes`, `on`, `enabled` → throws message containing `true` and `false`;
+    `TRUE` and `1` are accepted (implementation ruling: same contract as `NEXUS_PACKAGE_MODE`).
   - `rejects relative directory, maxBytes < 67108864 and maxUnusedDays < 1`.
 - [ ] **Step 2: Run** `npx vitest run tests/unit/config/index.test.ts` — expect the new tests to FAIL.
 - [ ] **Step 3: Implement** types, defaults, `validateSharedEmbeddingCache(fileValue: unknown)` and env parsing in

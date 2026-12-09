@@ -69,9 +69,14 @@ function inspectSchema(databasePath: string): SchemaState {
   let db: Database.Database | undefined;
   try {
     db = new Database(databasePath, { readonly: true, fileMustExist: true });
-    const version = db.pragma('user_version', { simple: true }) as number;
+    const reader = db;
+    // One read transaction: both reads see the same snapshot, so a concurrent first-time initialization committing
+    // between them is reported as `uninitialized` (retried) rather than as a schema mismatch.
+    const { version, objects } = reader.transaction(() => ({
+      version: reader.pragma('user_version', { simple: true }) as number,
+      objects: reader.prepare('SELECT COUNT(*) FROM sqlite_master').pluck().get() as number,
+    }))();
     if (version === 0) {
-      const objects = db.prepare('SELECT COUNT(*) FROM sqlite_master').pluck().get() as number;
       if (objects === 0) return 'uninitialized';
       throw new SharedStoreError('schema_mismatch');
     }

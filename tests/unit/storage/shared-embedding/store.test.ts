@@ -62,6 +62,35 @@ describe('SharedEmbeddingStore schema and file safety', () => {
     expect((await readFile(path)).equals(before)).toBe(true);
   });
 
+  it('does not mistake a concurrent first-time initialization for a schema mismatch', async () => {
+    // State right after the creator switched the new file to WAL, before its schema transaction committed.
+    const pre = new Database(path); pre.pragma('journal_mode = WAL'); pre.close();
+    await chmod(path, 0o600);
+    type Pragma = (this: Database.Database, source: string, options?: Database.PragmaOptions) => unknown;
+    const original = Reflect.get(Database.prototype, 'pragma') as Pragma;
+    let raced = false;
+    vi.spyOn(Database.prototype, 'pragma').mockImplementation(function (this: Database.Database, source: string, options?: Database.PragmaOptions) {
+      const result = original.call(this, source, options);
+      if (!raced && this.readonly && source === 'user_version') {
+        raced = true;
+        // The creator commits its schema between the reader's two statements.
+        const creator = new Database(path);
+        creator.transaction(() => {
+          creator.exec(`CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
+            CREATE TABLE vectors (cache_key TEXT PRIMARY KEY, dimensions INTEGER NOT NULL, encoding TEXT NOT NULL,
+              vector BLOB NOT NULL, digest BLOB NOT NULL, created_at INTEGER NOT NULL, last_used_day INTEGER NOT NULL) STRICT;
+            INSERT INTO meta VALUES ('schema', 'nexus-shared-embedding-v1'), ('encoding', 'f32le');`);
+          original.call(creator, 'user_version = 1');
+        }).immediate();
+        creator.close();
+      }
+      return result;
+    });
+    const store = open();
+    expect(raced).toBe(true);
+    expect(store.publish(entries(1))).toMatchObject({ inserted: 1 });
+  });
+
   it('throws schema_mismatch for an unknown user_version', () => {
     open(); stores.pop()?.close();
     const db = raw(); db.pragma('user_version = 7'); db.close();

@@ -56,6 +56,14 @@ describe('resolveRepositoryScope', () => {
     expect(scope).toEqual({ status: 'available', commonDir: join(repo, '.git'), repositoryId: idFor(join(repo, '.git')) });
   });
 
+  it('resolves a linked worktree whose back-reference is relative to the admin dir (git --relative-paths)', async () => {
+    const repo = await primary();
+    const worktree = await linked(repo, '../../../../wt/.git');
+    await writeFile(join(worktree, '.git'), 'gitdir: ../repo/.git/worktrees/wt\n');
+    const scope = await resolveRepositoryScope(worktree);
+    expect(scope).toEqual({ status: 'available', commonDir: join(repo, '.git'), repositoryId: idFor(join(repo, '.git')) });
+  });
+
   it('resolves scope from a nested project root', async () => {
     const repo = await primary();
     await mkdir(join(repo, 'packages', 'a'), { recursive: true });

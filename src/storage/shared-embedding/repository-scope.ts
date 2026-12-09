@@ -82,7 +82,8 @@ export async function resolveRepositoryScope(projectRoot: string): Promise<Repos
       // worktree's `.git` file. Gitfiles without that two-way link (submodules, --separate-git-dir) are not scoped.
       if (!gitDir.startsWith(`${join(commonDir, 'worktrees')}${sep}`)) throw new ScopeError('unverified_scope');
       let backReference: string;
-      try { backReference = await realpath((await readFile(join(gitDir, 'gitdir'), 'utf8')).trim()); }
+      // Git writes it absolute, or relative to the admin dir (`worktree.useRelativePaths`); never relative to cwd.
+      try { backReference = await realpath(resolve(gitDir, (await readFile(join(gitDir, 'gitdir'), 'utf8')).trim())); }
       catch (error) { if (isMissing(error)) throw new ScopeError('unverified_scope'); throw error; }
       if (backReference !== await realpath(dotGit)) throw new ScopeError('unverified_scope');
     }

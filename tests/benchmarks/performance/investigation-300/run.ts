@@ -155,14 +155,16 @@ async function compareOnFixture(fixture: ReadySiblingFixture, targets: CacheSeed
     }
     const sourceEndpoint: CacheSeedEndpoint = { metadataStore: source.assembly.diagnostics.metadataStore,
       databasePath: source.assembly.diagnostics.metadataDbPath, embeddingConfig: syntheticEmbeddingConfig };
-    const cold = await createCacheSeedTarget(); targets.push(cold);
-    const seededTarget = await createCacheSeedTarget(); targets.push(seededTarget);
-    const coldManifest = await writeTarget(cold, profile, level);
-    const manifest = await writeTarget(seededTarget, profile, level);
-    if (coldManifest.digest !== manifest.digest) throw new Error('target_manifest_mismatch');
-    const required = new Set(expectedCacheKeys(manifest, syntheticEmbeddingConfig));
+    let cold: CacheSeedTarget; let seededTarget: CacheSeedTarget; let manifest: FixtureManifest; let required: Set<string>;
     let seedResult: KeySetSeedResult; let effective: Set<string>; let seeded: Set<string>;
+    // The source runtime is closed whether target preparation, writing or seeding succeeds or throws.
     try {
+      cold = await createCacheSeedTarget(); targets.push(cold);
+      seededTarget = await createCacheSeedTarget(); targets.push(seededTarget);
+      const coldManifest = await writeTarget(cold, profile, level);
+      manifest = await writeTarget(seededTarget, profile, level);
+      if (coldManifest.digest !== manifest.digest) throw new Error('target_manifest_mismatch');
+      required = new Set(expectedCacheKeys(manifest, syntheticEmbeddingConfig));
       effective = effectiveCacheKeys(sourceEndpoint, signal);
       seeded = new Set([...required].filter((key) => effective.has(key)));
       seedResult = await seedKeySet(sourceEndpoint, seededTarget, seeded, signal);

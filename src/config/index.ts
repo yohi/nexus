@@ -634,7 +634,8 @@ function resolveSharedEmbeddingCache(env: NodeJS.ProcessEnv, fileValue: unknown)
     if (validatePositiveInt(shared.maxUnusedDays) === undefined) fail('embeddingCache.shared.maxUnusedDays', 'an integer >= 1');
     resolved.maxUnusedDays = shared.maxUnusedDays as number;
   }
-  const enabledEnv = env.NEXUS_SHARED_EMBEDDING_CACHE;
+  // Empty values mean "unspecified", as for the other environment variables; non-empty invalid values are errors.
+  const enabledEnv = asString(env.NEXUS_SHARED_EMBEDDING_CACHE);
   if (enabledEnv !== undefined) {
     const parsed = asBoolean(enabledEnv);
     if (parsed === undefined) fail('NEXUS_SHARED_EMBEDDING_CACHE', '"true" or "false" (or 1/0)');
@@ -645,7 +646,7 @@ function resolveSharedEmbeddingCache(env: NodeJS.ProcessEnv, fileValue: unknown)
     if (!path.isAbsolute(directoryEnv)) fail('NEXUS_SHARED_EMBEDDING_CACHE_DIR', 'an absolute path');
     resolved.directory = directoryEnv;
   }
-  const maxBytesEnv = env.NEXUS_SHARED_EMBEDDING_CACHE_MAX_BYTES;
+  const maxBytesEnv = asString(env.NEXUS_SHARED_EMBEDDING_CACHE_MAX_BYTES);
   if (maxBytesEnv !== undefined) {
     const parsed = asPositiveInt(maxBytesEnv);
     if (parsed === undefined || parsed < MIN_SHARED_EMBEDDING_CACHE_BYTES) {

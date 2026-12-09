@@ -772,6 +772,13 @@ afterEach(async () => {
     expect(accepted.embeddingCache?.shared.enabled).toBe(true);
   });
 
+  it('treats empty shared cache env values as unspecified', async () => {
+    const root = await write({ embeddingCache: { shared: { enabled: true, maxBytes: 134217728 } } });
+    const config = await loadConfig({ projectRoot: root, env: {
+      NEXUS_SHARED_EMBEDDING_CACHE: '', NEXUS_SHARED_EMBEDDING_CACHE_MAX_BYTES: '  ', NEXUS_SHARED_EMBEDDING_CACHE_DIR: '' } });
+    expect(config.embeddingCache?.shared).toEqual({ enabled: true, directory: null, maxBytes: 134217728, maxUnusedDays: 90 });
+  });
+
   it('rejects relative directory, maxBytes below 64 MiB and maxUnusedDays below 1', async () => {
     for (const shared of [{ directory: 'relative/dir' }, { maxBytes: 67108863 }, { maxUnusedDays: 0 }, { enabled: 'true' }]) {
       const root = await write({ embeddingCache: { shared } });
