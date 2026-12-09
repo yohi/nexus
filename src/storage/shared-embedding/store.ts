@@ -15,10 +15,13 @@ const DAY_MS = 86_400_000;
 
 export type SharedStoreErrorCode = 'corrupt' | 'schema_mismatch' | 'cantopen' | 'io' | 'insecure' | 'replaced';
 
+// No TypeScript parameter properties in this module: child-process tests load it with Node type stripping.
 export class SharedStoreError extends Error {
-  constructor(readonly code: SharedStoreErrorCode, options?: { cause?: unknown }) {
+  readonly code: SharedStoreErrorCode;
+  constructor(code: SharedStoreErrorCode, options?: { cause?: unknown }) {
     super(`shared embedding store ${code}`, options);
     this.name = 'SharedStoreError';
+    this.code = code;
   }
 }
 
@@ -112,12 +115,17 @@ function initialize(db: Database.Database): void {
 }
 
 export class SharedEmbeddingStore {
-  private constructor(
-    private readonly db: Database.Database,
-    private readonly databasePath: string,
-    private readonly identity: Readonly<{ dev: bigint; ino: bigint }>,
-    private readonly now: () => number,
-  ) {}
+  private readonly db: Database.Database;
+  private readonly databasePath: string;
+  private readonly identity: Readonly<{ dev: bigint; ino: bigint }>;
+  private readonly now: () => number;
+
+  private constructor(db: Database.Database, databasePath: string, identity: Readonly<{ dev: bigint; ino: bigint }>, now: () => number) {
+    this.db = db;
+    this.databasePath = databasePath;
+    this.identity = identity;
+    this.now = now;
+  }
 
   static open(databasePath: string, options: SharedStoreOptions = {}): SharedEmbeddingStore {
     if (typeof process.getuid !== 'function') throw new SharedStoreError('insecure');
