@@ -233,6 +233,7 @@ export const buildToolHandlers = (
               options.vectorStore,
               options.pluginRegistry,
               options.pipeline,
+              options.sharedEmbeddingStatus,
             ),
           );
         } catch (error) {
