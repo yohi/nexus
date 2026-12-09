@@ -9,6 +9,8 @@ import { DEFAULT_SHARED_EMBEDDING_CACHE, MIN_SHARED_EMBEDDING_CACHE_BYTES } from
 export interface LoadConfigOptions {
   projectRoot: string;
   configFileName?: string;
+  /** Absolute config file path; when set it replaces `<projectRoot>/<configFileName>` (Nexus #389 remote mode). */
+  configFilePath?: string;
   env?: NodeJS.ProcessEnv;
   /** "v2-http" のときのみ HTTP v2 設定を読み込み、local-only 制約を適用する。 */
   transportMode?: 'stdio' | 'v1-http' | 'v2-http';
@@ -111,7 +113,7 @@ const DEFAULT_CONFIG = (projectRoot: string): Config => ({
 
 export const loadConfig = async (options: LoadConfigOptions): Promise<Config> => {
   const env = options.env ?? process.env;
-  const configPath = path.join(options.projectRoot, options.configFileName ?? '.nexus.json');
+  const configPath = options.configFilePath ?? path.join(options.projectRoot, options.configFileName ?? '.nexus.json');
   const defaults = DEFAULT_CONFIG(options.projectRoot);
   const fileConfig = await readJsonFile(configPath);
   const projectName = validateString(fileConfig.projectName) ?? asString(env.NEXUS_PROJECT_NAME);
