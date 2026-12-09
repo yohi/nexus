@@ -103,12 +103,10 @@ export function createRemoteToolHandlers(opts: RemoteToolHandlerOptions): Record
     slot?.retain();
     const timeoutSignal = AbortSignal.timeout(limits.toolTimeoutMs);
     const signal = extra?.signal === undefined ? timeoutSignal : AbortSignal.any([extra.signal, timeoutSignal]);
-    let pending: Promise<NexusToolCallResult>;
-    try {
-      pending = opts.base[name](args, { signal });
-    } catch (error) {
-      pending = Promise.reject(error instanceof Error ? error : new Error('base handler failed'));
-    }
+    // The executor turns a synchronous throw from the base handler into a rejection.
+    const pending = new Promise<NexusToolCallResult>((resolve) => {
+      resolve(opts.base[name](args, { signal }));
+    });
     const settled = pending
       .then((result): BaseOutcome => ({ kind: 'result', result }), (): BaseOutcome => ({ kind: 'thrown' }))
       .finally(() => slot?.release());

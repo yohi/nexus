@@ -134,6 +134,15 @@ describe('error mapping', () => {
     }
   });
 
+  it('a base handler that throws synchronously maps to REMOTE_INTERNAL and releases its slot', async () => {
+    base.index_status = vi.fn<ToolHandler>(() => {
+      throw new Error(`sync failure at ${root}`);
+    });
+    const result = await call('index_status', {});
+    expect(codeOf(result)).toBe('REMOTE_INTERNAL');
+    expect(JSON.stringify(result)).not.toContain(root);
+  });
+
   it('thrown base error maps to REMOTE_INTERNAL', async () => {
     base.index_status = vi.fn<ToolHandler>(() => Promise.reject(new Error(`failed at ${root}`)));
     const result = await call('index_status', {});
