@@ -74,7 +74,7 @@ describe.skipIf(isRoot)('loadTokenFile', () => {
     await writeTokens(valid());
     const real = await lstat(file);
     const error = await loadTokenFile(file, ctx(), {
-      lstat: async () => Object.assign(Object.create(Object.getPrototypeOf(real) as object) as object, real, { ino: real.ino + 1 }) as typeof real,
+      lstat: () => Promise.resolve(Object.assign(Object.create(Object.getPrototypeOf(real) as object) as object, real, { ino: real.ino + 1 }) as typeof real),
     }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(TokenFileError);
     expect((error as Error).message).toMatch(/changed/);
