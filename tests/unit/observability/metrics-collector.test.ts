@@ -30,6 +30,28 @@ describe('MetricsCollector', () => {
     for (const value of metric?.values ?? []) expect(Object.keys(value.labels).sort()).toEqual(['outcome', 'pid', 'project']);
   });
 
+  it('exposes shared embedding cache counters and state gauge with bounded labels (#300)', async () => {
+    const collector = new MetricsCollector({ registry, projectName: 'shared-test' });
+    for (const kind of ['rejected', 'published', 'publish_skipped', 'publish_conflict', 'gc_deleted'] as const) {
+      collector.onSharedEmbeddingCache({ kind, count: 2 });
+    }
+    collector.onSharedEmbeddingCache({ kind: 'bytes_read', count: 64 });
+    collector.onSharedEmbeddingCache({ kind: 'bytes_published', count: 32 });
+    collector.onSharedEmbeddingState('active');
+    const metrics = await registry.getMetricsAsJSON();
+    const find = (name: string) => metrics.find((item) => item.name === name);
+    for (const kind of ['rejected', 'published', 'publish_skipped', 'publish_conflict', 'gc_deleted']) {
+      const metric = find(`nexus_shared_embedding_cache_${kind}_total`);
+      expect(metric?.values.map((item) => item.value)).toEqual([2]);
+      for (const value of metric?.values ?? []) expect(Object.keys(value.labels).sort()).toEqual(['pid', 'project']);
+    }
+    const bytes = find('nexus_shared_embedding_cache_bytes_total');
+    expect(bytes?.values.map((item) => [item.labels.direction, item.value])).toEqual([['read', 64], ['published', 32]]);
+    const state = find('nexus_shared_embedding_cache_state');
+    expect(Object.fromEntries(state?.values.map((item) => [item.labels.state, item.value]) ?? []))
+      .toEqual({ disabled: 0, inactive: 0, active: 1, degraded: 0 });
+  });
+
   it('structured retrieval metrics are emitted', async () => {
     const collector = new MetricsCollector({ registry });
 
