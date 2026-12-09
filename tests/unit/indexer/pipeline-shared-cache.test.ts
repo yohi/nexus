@@ -186,6 +186,22 @@ describe('IndexPipeline shared embedding tier (#300)', () => {
     expect(tier.published).toEqual([]);
   });
 
+  it('does not keep unpersisted shared vectors in L1 after a failed local L2 write, so a retry still writes through', async () => {
+    const tier = new FakeTier();
+    const key = await keyFor('a.txt', 'shared text');
+    tier.vectors.set(key, [7, 7]);
+    const setEmbeddings = vi.spyOn(metadataStore, 'setEmbeddings').mockRejectedValueOnce(new Error('disk full'));
+    const { pipeline, provider, vectorStore } = await create({ tier });
+    await expect(index(pipeline, { 'a.txt': 'shared text' })).rejects.toThrow('disk full');
+    expect((await metadataStore.getEmbeddings([key])).size).toBe(0);
+    await index(pipeline, { 'a.txt': 'shared text' });
+    expect(setEmbeddings).toHaveBeenCalledTimes(2);
+    expect(setEmbeddings).toHaveBeenLastCalledWith([{ hash: key, vector: [7, 7] }]);
+    expect((await metadataStore.getEmbeddings([key])).get(key)).toEqual([7, 7]);
+    expect(provider.inputs).toEqual([]);
+    expect((await vectorStore.search([7, 7], 1))[0]?.score).toBeCloseTo(1);
+  });
+
   it('ignores shared vectors with wrong dimensions or non-finite values', async () => {
     const tier = new FakeTier();
     tier.vectors.set(await keyFor('a.txt', 'one'), [1, 2, 3]);

@@ -1044,7 +1044,6 @@ export class IndexPipeline implements IIndexPipeline {
         if (vector !== undefined && miss.hash !== undefined) {
           cacheLookup('shared_hit', miss.index, miss.hash);
           resolvedEmbeddings[miss.index] = vector;
-          this.setL1Cache(miss.hash, vector);
           writeThrough.set(miss.hash, vector);
         } else {
           cacheLookup('miss', miss.index, miss.hash);
@@ -1056,6 +1055,8 @@ export class IndexPipeline implements IIndexPipeline {
       if (writeThrough.size > 0) {
         this.options.assertWriterLease?.();
         await this.options.metadataStore.setEmbeddings([...writeThrough].map(([hash, vector]) => ({ hash, vector })));
+        // L1 only after local L2 persisted them; otherwise an L1 hit on retry would bypass the write-through.
+        for (const [hash, vector] of writeThrough) this.setL1Cache(hash, vector);
       }
       return misses;
     });

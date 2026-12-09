@@ -102,6 +102,24 @@ describe('createSharedEmbeddingTier', () => {
     expect(logs).toHaveLength(2);
   });
 
+  it('lookup degrades to replaced when the database is replaced and returns no shared vectors (F-002)', async () => {
+    const { tier, states } = makeTier();
+    tier.publish(entries(2));
+    await rm(location.databasePath);
+    await writeFile(location.databasePath, '', { mode: 0o600 });
+    const touchSpy = vi.spyOn(SharedEmbeddingStore.prototype, 'touch');
+    expect(tier.lookup(keys(2), 4).size).toBe(0);
+    expect(tier.state()).toEqual({ kind: 'degraded', reason: 'replaced' });
+    expect(touchSpy).toHaveBeenCalledTimes(1);
+    const lookupSpy = vi.spyOn(SharedEmbeddingStore.prototype, 'lookup');
+    const publishSpy = vi.spyOn(SharedEmbeddingStore.prototype, 'publish');
+    expect(tier.lookup(keys(2), 4).size).toBe(0);
+    tier.publish(entries(1, 5));
+    expect(lookupSpy).not.toHaveBeenCalled();
+    expect(publishSpy).not.toHaveBeenCalled();
+    expect(states).toEqual(['active', 'degraded']);
+  });
+
   it('survives removal of the store directory', async () => {
     const { tier } = makeTier();
     tier.publish(entries(2));

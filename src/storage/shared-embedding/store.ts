@@ -231,6 +231,7 @@ export class SharedEmbeddingStore {
   }
 
   touch(keys: readonly string[]): void {
+    this.verifyIdentity();
     const day = this.today();
     const unique = [...new Set(keys)];
     for (let offset = 0; offset < unique.length; offset += PUBLISH_BATCH) {

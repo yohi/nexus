@@ -2,7 +2,7 @@ import { chmod, link, lstat, mkdtemp, readFile, realpath, rename, rm, symlink, w
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeVector } from '../../../../src/storage/shared-embedding/codec.js';
 import { SharedEmbeddingStore, SharedStoreError } from '../../../../src/storage/shared-embedding/store.js';
 
@@ -17,6 +17,7 @@ beforeEach(async () => {
   path = join(dir, 'cache.db');
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const store of stores.splice(0)) store.close();
   await rm(dir, { recursive: true, force: true });
 });
@@ -99,6 +100,16 @@ describe('SharedEmbeddingStore schema and file safety', () => {
     await writeFile(path, '', { mode: 0o600 });
     expectCode(() => store.verifyIdentity(), 'replaced');
     expectCode(() => store.publish(entries(1)), 'replaced');
+  });
+
+  it('verifies identity before touch and does not update the replaced database (F-002)', async () => {
+    const store = open();
+    store.publish(entries(1));
+    await rename(path, join(dir, 'moved.db'));
+    await writeFile(path, '', { mode: 0o600 });
+    const update = vi.spyOn(Database.prototype, 'transaction');
+    expectCode(() => { store.touch(entries(1).map((entry) => entry.hash)); }, 'replaced');
+    expect(update).not.toHaveBeenCalled();
   });
 });
 
