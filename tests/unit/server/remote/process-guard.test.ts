@@ -27,7 +27,7 @@ describe.skipIf(isRoot)('assertProcessIsolation', () => {
   });
 
   const run = (overrides: Partial<Parameters<typeof assertProcessIsolation>[0]> = {}) =>
-    assertProcessIsolation({ env: { PATH: '/usr/bin' }, uid, workspaceRoot: workspace, probes: [], ...overrides });
+    assertProcessIsolation({ env: { PATH: '/usr/bin', LANCEDB_LOG: 'off' }, uid, workspaceRoot: workspace, probes: [], ...overrides });
 
   it('accepts a read-only workspace and a missing probe', async () => {
     await expect(run({ probes: [path.join(base, 'missing-home')] })).resolves.toBeUndefined();
@@ -36,6 +36,11 @@ describe.skipIf(isRoot)('assertProcessIsolation', () => {
   it('rejects NEXUS_* env', async () => {
     await expect(run({ env: { NEXUS_STORAGE_ROOT_DIR: '/x' } })).rejects.toThrow(RemoteConfigError);
     await expect(run({ env: { NEXUS_STORAGE_ROOT_DIR: '/x' } })).rejects.toThrow(/NEXUS_/);
+  });
+
+  it('requires LANCEDB_LOG=off because native logs bypass redaction', async () => {
+    await expect(run({ env: { PATH: '/usr/bin' } })).rejects.toThrow(/LANCEDB_LOG/);
+    await expect(run({ env: { PATH: '/usr/bin', LANCEDB_LOG: 'warn' } })).rejects.toThrow(/LANCEDB_LOG/);
   });
 
   it('rejects uid 0', async () => {

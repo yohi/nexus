@@ -1,3 +1,5 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+
 import { computeBytesHash } from '../../indexer/hash.js';
 import type { RuntimeDiagnostics } from '../runtime/assembly-types.js';
 import type { SourceBoundary } from './source-boundary.js';
@@ -84,4 +86,30 @@ export async function checkIndexConsistency(
     if (bytes === null || (await computeBytesHash(bytes)) !== file.hash) return 'mismatch';
   }
   return 'ok';
+}
+
+/**
+ * Periodic source sweep after readiness (residual-risk mitigation for design §6.5): re-verifies every approved path
+ * so a change the watcher missed (event throttling, a write that bypasses inotify) still latches. Cached files cost
+ * one lstat each while unchanged; any metadata change forces a byte comparison, and a mismatch reaches the
+ * boundary's onMismatch (SOURCE_MISMATCH). Returns when latched or aborted.
+ */
+export async function sweepApprovedSources(opts: {
+  readonly readiness: RemoteReadiness;
+  readonly boundary: SourceBoundary;
+  readonly intervalMs: number;
+  readonly signal: AbortSignal;
+}): Promise<void> {
+  while (!opts.signal.aborted && !opts.readiness.isLatched()) {
+    try {
+      await sleep(opts.intervalMs, undefined, { signal: opts.signal });
+    } catch {
+      return;
+    }
+    if (opts.signal.aborted || opts.readiness.isLatched()) return;
+    if ((await opts.boundary.verifyAll()) !== 'ok') {
+      opts.readiness.latch('SOURCE_MISMATCH');
+      return;
+    }
+  }
 }

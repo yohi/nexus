@@ -59,8 +59,8 @@ const startRemote = async (fx: RemoteFixture, configPath = fx.configPath): Promi
   const output = new Capture();
   const errorOutput = new Capture();
   let assembly: RuntimeAssembly | undefined;
-  await runServeRemoteCli(['--config', configPath], { PATH: process.env.PATH ?? '/usr/bin', HOME }, {
-    output, errorOutput, exit, signalSource: signals, pollIntervalMs: 100,
+  await runServeRemoteCli(['--config', configPath], { PATH: process.env.PATH ?? '/usr/bin', HOME, LANCEDB_LOG: 'off' }, {
+    output, errorOutput, exit, signalSource: signals, pollIntervalMs: 100, sourceSweepIntervalMs: 200,
     installRedactingStreams: (redact) => {
       output.redact = redact;
       errorOutput.redact = redact;
@@ -288,6 +288,9 @@ describe.skipIf(isRoot).sequential('remote pilot (#389)', () => {
       const remote = await startRemote(fx);
       await waitReady(fx.port, remote);
       await fx.makeWritable();
+      // chokidar drops events for the same file within 5 ms; keep the write apart from the chmod events so this case
+      // exercises the watcher tripwire. A missed event is covered by the source sweep (readiness unit tests).
+      await new Promise((resolve) => setTimeout(resolve, 100));
       await writeFile(path.join(fx.root, 'src', 'a.ts'), A_TS.replace(MARKERS.a, 'CHANGED_AFTER_APPROVAL'));
       await vi.waitFor(async () => {
         const response = await ready(fx.port);

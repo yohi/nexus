@@ -1,11 +1,11 @@
-import { rm, writeFile } from 'node:fs/promises';
+import { rm, stat, utimes, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { computeBytesHash, computeStringHash } from '../../../../src/indexer/hash.js';
 import { loadApprovedTree } from '../../../../src/server/remote/git.js';
-import { checkIndexConsistency, createRemoteReadiness, isRuntimeSettled } from '../../../../src/server/remote/readiness.js';
+import { checkIndexConsistency, createRemoteReadiness, isRuntimeSettled, sweepApprovedSources } from '../../../../src/server/remote/readiness.js';
 import { createSourceBoundary } from '../../../../src/server/remote/source-boundary.js';
 import type { RuntimeDiagnostics } from '../../../../src/server/runtime/assembly-types.js';
 import { createRepo } from './git-fixture.js';
@@ -127,5 +127,44 @@ describe('checkIndexConsistency', () => {
     expect(await checkIndexConsistency([{ path: 'extra.ts', hash }], boundary)).toBe('mismatch');
     expect(await checkIndexConsistency([{ path: '.env', hash: await computeStringHash('S=1\n') }], boundary)).toBe('mismatch');
     expect(await checkIndexConsistency([{ path: 'src/a.ts', hash: '0'.repeat(16) }], boundary)).toBe('mismatch');
+  });
+});
+
+describe('sweepApprovedSources', () => {
+  const setup = async () => {
+    const { root, head } = await createRepo({ 'src/a.ts': 'export const a = 1;\n' });
+    cleanup.push(root);
+    const readiness = createRemoteReadiness();
+    const boundary = await createSourceBoundary({
+      root, approvedTree: await loadApprovedTree(root, head), onMismatch: () => readiness.latch('SOURCE_MISMATCH'),
+    });
+    expect(await boundary.verifyAll()).toBe('ok');
+    expect(readiness.markReady(0)).toBe(true);
+    return { root, boundary, readiness };
+  };
+
+  it('latches SOURCE_MISMATCH for a change the watcher never reported (mtime restored)', async () => {
+    const { root, boundary, readiness } = await setup();
+    const controller = new AbortController();
+    const sweeping = sweepApprovedSources({ readiness, boundary, intervalMs: 10, signal: controller.signal });
+    const file = path.join(root, 'src/a.ts');
+    const before = await stat(file);
+    await writeFile(file, 'export const a = 2;\n');
+    await utimes(file, before.atime, before.mtime);
+    await vi.waitFor(() => {
+      expect(readiness.state()).toEqual({ ready: false, reason: 'SOURCE_MISMATCH' });
+    }, { timeout: 5000 });
+    await sweeping;
+    controller.abort();
+  });
+
+  it('keeps readiness while sources are unchanged and stops on abort', async () => {
+    const { boundary, readiness } = await setup();
+    const controller = new AbortController();
+    const sweeping = sweepApprovedSources({ readiness, boundary, intervalMs: 5, signal: controller.signal });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(readiness.state()).toEqual({ ready: true });
+    controller.abort();
+    await expect(sweeping).resolves.toBeUndefined();
   });
 });

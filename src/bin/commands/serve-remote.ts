@@ -13,7 +13,7 @@ import { loadApprovedTree, verifyClonePreconditions } from '../../server/remote/
 import { startRemoteListener, type AuditRecord, type RemoteListenerHandle } from '../../server/remote/listener.js';
 import { createRedactor, installRedactingStreams } from '../../server/remote/log-redaction.js';
 import { assertProcessIsolation } from '../../server/remote/process-guard.js';
-import { checkIndexConsistency, createRemoteReadiness, isRuntimeSettled, type RemoteReadiness } from '../../server/remote/readiness.js';
+import { checkIndexConsistency, createRemoteReadiness, isRuntimeSettled, sweepApprovedSources, type RemoteReadiness } from '../../server/remote/readiness.js';
 import {
   applyRemoteOverrides,
   assertRemoteEffectiveConfig,
@@ -32,6 +32,7 @@ import type { ToolName } from '../../server/tools/registry/definitions.js';
 import type { ToolHandler } from '../../server/tools/types.js';
 
 const DEFAULT_POLL_INTERVAL_MS = 1000;
+const DEFAULT_SOURCE_SWEEP_INTERVAL_MS = 5000;
 const REMOTE_INSTRUCTIONS = 'Nexus remote read-only MCP server for one approved workspace commit.';
 
 export interface ServeRemoteCliDependencies {
@@ -41,6 +42,8 @@ export interface ServeRemoteCliDependencies {
   readonly signalSource: EventEmitter;
   readonly uid?: number;
   readonly pollIntervalMs?: number;
+  /** Interval of the post-readiness approved-source sweep (default 5000 ms). */
+  readonly sourceSweepIntervalMs?: number;
   readonly loadRemoteConfig?: typeof loadRemoteConfig;
   readonly installRedactingStreams?: typeof installRedactingStreams;
   readonly assertProcessIsolation?: typeof assertProcessIsolation;
@@ -95,6 +98,7 @@ async function pollReadiness(opts: {
   readonly boundary: SourceBoundary;
   readonly indexStatus: ToolHandler;
   readonly intervalMs: number;
+  readonly sweepIntervalMs: number;
   readonly signal: AbortSignal;
 }): Promise<void> {
   const { readiness, assembly, boundary } = opts;
@@ -114,7 +118,10 @@ async function pollReadiness(opts: {
           readiness.latch('INDEX_MISMATCH');
           return;
         }
-        if (readiness.markReady(expected)) return;
+        if (readiness.markReady(expected)) {
+          await sweepApprovedSources({ readiness, boundary, intervalMs: opts.sweepIntervalMs, signal: opts.signal });
+          return;
+        }
       } else {
         readiness.setPending('INDEX_PENDING');
       }
@@ -273,7 +280,8 @@ export const runServeRemoteCli = async (
     // 8. Readiness polling.
     void pollReadiness({
       readiness, assembly: created, boundary, indexStatus: toolBridge.handlers.index_status,
-      intervalMs: deps.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS, signal: polling.signal,
+      intervalMs: deps.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
+      sweepIntervalMs: deps.sourceSweepIntervalMs ?? DEFAULT_SOURCE_SWEEP_INTERVAL_MS, signal: polling.signal,
     });
 
     // 9. Shutdown.
