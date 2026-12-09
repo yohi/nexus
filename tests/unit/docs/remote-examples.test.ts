@@ -54,6 +54,8 @@ describe('remote examples validate', () => {
       '--generate-token',
       'NEXUS_',
       'remote-binding.json',
+      'LANCEDB_LOG=off',
+      'git cat-file --batch',
       '.git/info/exclude',
       'SOURCE_CHANGED',
       'INDEX_MISMATCH',

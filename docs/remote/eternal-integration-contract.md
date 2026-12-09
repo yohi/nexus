@@ -23,7 +23,7 @@ nexus serve-remote --generate-token
 
 **Exit conditions.** Startup exits non-zero with `Error: serve-remote <check> check failed: <reason>` when any of
 these fail: the remote config (unknown keys, invalid values, paths inside the clone); any `NEXUS_*` environment
-variable; running as UID 0; a clone writable by the service user; a readable `forbiddenPathProbes` entry; clone
+variable; `LANCEDB_LOG` not set to `off`; running as UID 0; a clone writable by the service user; a readable `forbiddenPathProbes` entry; clone
 preconditions (`.git` directory, SHA-1 object format, forbidden local Git config keys, `HEAD == approvedCommit`,
 clean status); an approved file missing or not matching its blob id; an insecure token file; an embedding provider
 that is not local or an Ollama URL that does not resolve to loopback; the storage binding; storage ownership or
@@ -59,7 +59,12 @@ Built-in limit defaults: `maxBodyBytes` 1048576, `maxConnections` 32, `headersTi
 - No `NEXUS_*` variables. Their presence refuses startup, so the runtime config file is the only runtime input.
 - `HOME` is a private directory of the service UID. Developer HOME directories, other repositories and unneeded
   credentials are not accessible to the service UID.
-- Git runs with system and global config disabled, hooks and fsmonitor off, and replace objects ignored.
+- `LANCEDB_LOG=off` is required. LanceDB's native logger writes to the process's stderr descriptor directly, so its
+  output (which includes storage paths) cannot be redacted; it is configured when the native module loads, so only
+  the deployment environment can turn it off.
+- Git runs with system and global config disabled, hooks and fsmonitor off, and replace objects ignored. The `git`
+  executable is the first one found in an absolute `PATH` entry whose directory, real directory and real file are
+  not writable by the service user; relative entries are ignored, and git runs with `PATH` fixed to its directory.
 - Run as a dedicated, non-root UID.
 
 ## Filesystem
@@ -101,8 +106,13 @@ once at startup.
 
 Readiness sequence: readiness starts at `INDEX_PENDING`; the runtime initialises with the source-change tripwire
 armed; readiness is polled until indexing is idle and settled; then every indexed file is checked against the
-approved tree. Only then does it become `ready`. Latched reasons are permanent until restart; MCP requests get `503`
-while not ready.
+approved tree. Only then does it become `ready`. After that, every approved file is re-checked every 5 seconds
+(one `lstat` per unchanged file; a changed file is compared byte for byte), so a change the watcher misses still
+latches `SOURCE_MISMATCH`. Latched reasons are permanent until restart; MCP requests get `503` while not ready.
+
+Source verification compares the worktree bytes with the approved blob read from the clone's object store
+(`git cat-file --batch`), not with a SHA-1 of the worktree bytes. Verified files are reused only while their
+device, inode, size, mode, mtime and ctime are unchanged.
 
 ## Operating contract
 
@@ -139,7 +149,7 @@ Remote clients see only the read-only allowlist (`semantic_search`, `grep_search
 - One structured audit line per MCP request on stderr: `at`, `tokenId`, `workspaceId`, `tool`, `outcome`,
   `durationMs`. No tokens, paths or source text.
 - stdout, stderr and `storageRoot/runtime/indexer.log*` are redacted (workspace root, storage root, HOME and token
-  patterns are masked). Logs stay in private storage; retention is Eternal's policy.
+  patterns are masked). LanceDB's native log is disabled with `LANCEDB_LOG=off` (required). Logs stay in private storage; retention is Eternal's policy.
 - Remote mode starts no metrics HTTP server, writes no metrics port file and does not register with the aggregator.
 
 ## Responsibilities
@@ -161,15 +171,21 @@ unknown billing fails closed.
 - A static Bearer token grants access until rotation; identity is per token, not per person.
 - A compromised tailnet device holding a token has that token's access; ACLs reduce but do not remove this.
 - The listener shares a process with the storage writer; a defect in the remote path affects that runtime.
-- Read-only source is enforced by the deployment; Nexus detects violations (blob verification, watcher tripwire),
-  but per-file verification results are cached, so a change that bypasses the watcher after first verification is
-  caught only by the latch or a restart.
+- Read-only source is enforced by the deployment; Nexus detects violations (byte comparison with the object store,
+  watcher tripwire, a 5-second sweep). The watcher drops events for the same file within 5 ms, and a change made
+  between sweeps can be served until the next sweep or the next request-time check; a change that preserves size,
+  mode, mtime and ctime (which needs privileges beyond the service user) is not re-read from a cached file.
+- The approved tree and blob contents are trusted from the clone's object store (operator-created, read-only);
+  approved blobs are read in one `git cat-file --batch` call limited to 256 MiB of output, so a larger approved tree
+  refuses startup.
 - Provenance checks prove returned text matches the approved bytes, not that the embedding came from that text.
 - A response already being written when a latch occurs cannot be recalled.
 - Timeouts are best-effort; backend work may continue until it settles.
 - Git hardening reduces, but does not prove the absence of, repository-configured command execution.
-- Redaction covers stdout, stderr and `indexer.log*` only.
+- Redaction covers stdout, stderr and `indexer.log*` only; LanceDB's native log is off. Another native dependency
+  writing to a file descriptor directly would not be covered.
 - `forbiddenPathProbes` checks only the listed paths; it does not prove isolation.
-- The `<clone>/.nexus/` witness directory is the one writable directory inside the clone.
+- The `<clone>/.nexus/` witness directory is the one writable directory inside the clone. Any write under it while
+  serving latches `SOURCE_CHANGED` (fail-closed); Nexus writes the witness only during startup admission.
 - Client support for secret-expanded custom headers in remote MCP configs must be verified before rollout.
 - Nothing in this document proves deployability, authentication strength in operation, or cost behaviour.
