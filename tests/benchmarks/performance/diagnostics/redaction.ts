@@ -9,7 +9,7 @@ const counterIds = new Set([
   'index.legacy_chunk_files_attempted', 'index.structured_chunk_files_attempted',
   'index.legacy_chunk_files_succeeded', 'index.structured_chunk_files_succeeded',
   'index.legacy_chunks_emitted', 'index.structured_chunks_emitted',
-  'index.embedding_cache_l1_hits', 'index.embedding_cache_l2_hits', 'index.embedding_cache_misses',
+  'index.embedding_cache_l1_hits', 'index.embedding_cache_l2_hits', 'index.embedding_cache_shared_hits', 'index.embedding_cache_misses',
   'index.embedding_batches_attempted', 'index.embedding_batches_succeeded', 'index.embedding_batches_failed',
   'index.embedding_inputs_submitted', 'index.embedding_vectors_returned', 'index.embedding_inputs_completed',
   'index.legacy_vector_rows_attempted', 'index.structured_vector_rows_attempted',

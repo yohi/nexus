@@ -40,6 +40,7 @@ import { IntegrityPreflightService } from './integrity-preflight-service.js';
 import { IntegrityRecoveryAbortedError } from './integrity-preflight-types.js';
 import type { EmbeddingConfig } from '../types/index.js';
 import type { EmbeddingChunkOrigin, RuntimeObserver } from '../observability/runtime-observer.js';
+import type { SharedEmbeddingTier } from '../storage/shared-embedding/tier.js';
 import type { EmbeddingCacheOutcome } from '../observability/types.js';
 import { embeddingInputIdentity, emitCacheLookup, observeEmbeddingBatch } from '../observability/embedding-observer.js';
 import { emitRuntimeEvent } from '../observability/runtime-observer.js';
@@ -87,6 +88,8 @@ interface IndexPipelineOptions {
     | 'onEmbeddingCacheLookup'
   >;
   completionLock?: Mutex;
+  /** Nexus #300: optional repository-scoped shared tier between local L2 and the provider (opt-in). */
+  sharedEmbeddingCache?: SharedEmbeddingTier | undefined;
   assertWriterLease?: (() => void) | undefined;
   isWriterLeaseHeld?: (() => boolean) | undefined;
 }
@@ -262,6 +265,40 @@ export class IndexPipeline implements IIndexPipeline {
       fn(metricsHooks);
     } catch (err) {
       console.warn('[Nexus Pipeline] Metrics hook failed:', err);
+    }
+  }
+
+  /** Shared tier is bypassed without a cache identity and during integrity recovery (F-003). Never throws. */
+  private sharedTierFor(): SharedEmbeddingTier | undefined {
+    if (this.embeddingCacheIdentity === undefined || this.suppressPersistentEmbeddingWrites) return undefined;
+    return this.options.sharedEmbeddingCache;
+  }
+
+  private lookupSharedEmbeddings(misses: ReadonlyArray<{ hash: string | undefined }>): ReadonlyMap<string, number[]> {
+    const tier = this.sharedTierFor();
+    const keys = [...new Set(misses.flatMap((miss) => miss.hash === undefined ? [] : [miss.hash]))];
+    if (tier === undefined || keys.length === 0) return new Map();
+    const dimensions = this.options.embeddingProvider.dimensions;
+    let found: ReadonlyMap<string, number[]>;
+    try {
+      found = tier.lookup(keys, dimensions);
+    } catch {
+      return new Map();
+    }
+    const valid = new Map<string, number[]>();
+    for (const [key, vector] of found) {
+      if (vector.length === dimensions && vector.every(Number.isFinite)) valid.set(key, vector);
+    }
+    return valid;
+  }
+
+  private publishSharedEmbeddings(entries: readonly EmbeddingCacheEntry[]): void {
+    const tier = this.sharedTierFor();
+    if (tier === undefined) return;
+    try {
+      tier.publish(entries);
+    } catch {
+      // Shared publication is best-effort acceleration; it never fails indexing.
     }
   }
 
@@ -946,6 +983,7 @@ export class IndexPipeline implements IIndexPipeline {
       const counterIds: Readonly<Record<EmbeddingCacheOutcome, string>> = {
         l1_hit: 'index.embedding_cache_l1_hits',
         l2_hit: 'index.embedding_cache_l2_hits',
+        shared_hit: 'index.embedding_cache_shared_hits',
         miss: 'index.embedding_cache_misses',
       };
       this.diagnosticCounter('S07_embedding_cache', counterIds[outcome], 1, 'occurrences', 'classified');
@@ -980,9 +1018,9 @@ export class IndexPipeline implements IIndexPipeline {
       return undefined;
     }));
 
-    // L2 persistent cache check.
+    // L2 persistent cache check, then the optional shared tier (#300) for the remaining keyed misses.
     const trueMisses: typeof l1Misses = await runRuntimeDiagnosticStage('S07_embedding_cache', async () => {
-      const misses: typeof l1Misses = [];
+      const l2Misses: typeof l1Misses = [];
       if (l1Misses.length > 0) {
         const hashes = l1Misses.flatMap(m => m.hash === undefined ? [] : [m.hash]);
         const l2Cached = hashes.length === 0 ? new Map<string, number[]>()
@@ -994,10 +1032,30 @@ export class IndexPipeline implements IIndexPipeline {
             resolvedEmbeddings[miss.index] = vector;
             this.setL1Cache(miss.hash, vector);
           } else {
-            cacheLookup('miss', miss.index, miss.hash);
-            misses.push(miss);
+            l2Misses.push(miss);
           }
         }
+      }
+      const sharedHits = this.lookupSharedEmbeddings(l2Misses);
+      const misses: typeof l1Misses = [];
+      const writeThrough = new Map<string, number[]>();
+      for (const miss of l2Misses) {
+        const vector = miss.hash === undefined ? undefined : sharedHits.get(miss.hash);
+        if (vector !== undefined && miss.hash !== undefined) {
+          cacheLookup('shared_hit', miss.index, miss.hash);
+          resolvedEmbeddings[miss.index] = vector;
+          this.setL1Cache(miss.hash, vector);
+          writeThrough.set(miss.hash, vector);
+        } else {
+          cacheLookup('miss', miss.index, miss.hash);
+          misses.push(miss);
+        }
+      }
+      // F-003: shared hits reach local L2 (the integrity-preflight source) even when no provider call follows.
+      // Local write errors propagate exactly like the provider write path.
+      if (writeThrough.size > 0) {
+        this.options.assertWriterLease?.();
+        await this.options.metadataStore.setEmbeddings([...writeThrough].map(([hash, vector]) => ({ hash, vector })));
       }
       return misses;
     });
@@ -1075,6 +1133,8 @@ export class IndexPipeline implements IIndexPipeline {
         if (l2Entries.length > 0 && !this.suppressPersistentEmbeddingWrites) {
           this.options.assertWriterLease?.();
           await this.options.metadataStore.setEmbeddings(l2Entries);
+          // Publication only after the local L2 write succeeded (F-003).
+          this.publishSharedEmbeddings(l2Entries);
         }
       } catch (error) {
         if (error instanceof Error && error.name === 'RetryExhaustedError') {

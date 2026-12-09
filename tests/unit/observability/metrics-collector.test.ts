@@ -32,6 +32,7 @@ describe('MetricsCollector', () => {
 
   it('exposes shared embedding cache counters and state gauge with bounded labels (#300)', async () => {
     const collector = new MetricsCollector({ registry, projectName: 'shared-test' });
+    collector.onEmbeddingCacheLookup('shared_hit', 5);
     for (const kind of ['rejected', 'published', 'publish_skipped', 'publish_conflict', 'gc_deleted'] as const) {
       collector.onSharedEmbeddingCache({ kind, count: 2 });
     }
@@ -50,6 +51,8 @@ describe('MetricsCollector', () => {
     const state = find('nexus_shared_embedding_cache_state');
     expect(Object.fromEntries(state?.values.map((item) => [item.labels.state, item.value]) ?? []))
       .toEqual({ disabled: 0, inactive: 0, active: 1, degraded: 0 });
+    const lookups = find('nexus_embedding_cache_lookups_total');
+    expect(lookups?.values.find((item) => item.labels.outcome === 'shared_hit')?.value).toBe(5);
   });
 
   it('structured retrieval metrics are emitted', async () => {

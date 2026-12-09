@@ -53,7 +53,10 @@ Import the JSON file at `docs/observability/grafana-dashboard.json` into Grafana
 | `nexus_embedding_requests_total`            | Counter   | `project`, `pid`, `provider`, `status`       | Embedding provider requests count                                 |
 | `nexus_embedding_duration_seconds`          | Histogram | `project`, `pid`, `provider`                 | Embedding request latency                                         |
 | `nexus_embedding_batch_size`                | Histogram | `project`, `pid`, `provider`                 | Embedding request batch size distribution                         |
-| `nexus_embedding_cache_lookups_total`       | Counter   | `project`, `pid`, `outcome`                  | Terminal chunk cache outcomes: `l1_hit`, `l2_hit`, `miss`         |
+| `nexus_embedding_cache_lookups_total`       | Counter   | `project`, `pid`, `outcome`                  | Chunk cache outcomes: `l1_hit`, `l2_hit`, `shared_hit`, `miss`    |
+| `nexus_shared_embedding_cache_*_total`      | Counter   | `project`, `pid`                             | Shared cache (#300) `rejected`/`published`/`publish_skipped`/…    |
+| `nexus_shared_embedding_cache_bytes_total`  | Counter   | `project`, `pid`, `direction`                | Shared cache vector payload bytes (`read` / `published`)          |
+| `nexus_shared_embedding_cache_state`        | Gauge     | `project`, `pid`, `state`                    | Shared cache tier state: `disabled`, `inactive`, `active`, …      |
 | `nexus_structured_retrieval_outcomes_total` | Counter   | `project`, `pid`, `tool`, `status`           | Structured retrieval tool outcomes by status                      |
 | `nexus_structured_parser_outcomes_total`    | Counter   | `project`, `pid`, `language`, `parse_status` | Structured parser outcomes by language and parse status           |
 | `nexus_structured_context_tokens`           | Histogram | `project`, `pid`, `tool`, `measurement`      | Structured context token counts (`requested` / `actual`)          |

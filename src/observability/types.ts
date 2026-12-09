@@ -1,6 +1,6 @@
 import type { BackpressureState } from '../indexer/event-queue.js';
 
-export type EmbeddingCacheOutcome = 'l1_hit' | 'l2_hit' | 'miss';
+export type EmbeddingCacheOutcome = 'l1_hit' | 'l2_hit' | 'shared_hit' | 'miss';
 
 /** Nexus #300: shared embedding cache tier state kinds and bounded event kinds (no path, repository or key labels). */
 export const SHARED_EMBEDDING_STATE_KINDS = ['disabled', 'inactive', 'active', 'degraded'] as const;
