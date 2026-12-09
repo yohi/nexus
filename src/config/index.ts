@@ -4,6 +4,7 @@ import { isIP } from 'node:net';
 import path from 'node:path';
 
 import type { Config, EmbeddingConfig, IndexingConfig, LspConfig, SharedEmbeddingCacheConfig } from '../types/index.js';
+import { DEFAULT_SHARED_EMBEDDING_CACHE, MIN_SHARED_EMBEDDING_CACHE_BYTES } from './shared-embedding-defaults.js';
 
 export interface LoadConfigOptions {
   projectRoot: string;
@@ -14,10 +15,6 @@ export interface LoadConfigOptions {
 }
 
 export const DEFAULT_OLLAMA_NUM_THREAD = 2;
-export const MIN_SHARED_EMBEDDING_CACHE_BYTES = 67_108_864;
-export const DEFAULT_SHARED_EMBEDDING_CACHE: Readonly<SharedEmbeddingCacheConfig> = Object.freeze({
-  enabled: false, directory: null, maxBytes: 2_147_483_648, maxUnusedDays: 90,
-});
 export const MAX_OLLAMA_NUM_THREAD = 16;
 export const DEFAULT_OLLAMA_LOCK_TIMEOUT_MS = 300_000;
 
