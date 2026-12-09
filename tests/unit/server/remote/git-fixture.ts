@@ -3,8 +3,13 @@ import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+import { resolveGitExecutable } from '../../../../src/server/remote/git.js';
+
+// Fixture git runs the same resolved, non-writable executable as production with a fixed PATH (Sonar S4036).
+const GIT_BIN = await resolveGitExecutable();
 const GIT_ENV = {
-  ...process.env,
+  PATH: path.dirname(GIT_BIN),
+  HOME: os.tmpdir(),
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_AUTHOR_NAME: 'Fixture',
@@ -14,7 +19,7 @@ const GIT_ENV = {
 };
 
 export const git = (cwd: string, ...args: string[]): string =>
-  execFileSync('git', args, { cwd, env: GIT_ENV, encoding: 'utf8' }).trim();
+  execFileSync(GIT_BIN, args, { cwd, env: GIT_ENV, encoding: 'utf8' }).trim();
 
 /** Creates a temporary repository with the given files committed; returns its real path and HEAD. */
 export async function createRepo(files: Record<string, string>): Promise<{ root: string; head: string }> {

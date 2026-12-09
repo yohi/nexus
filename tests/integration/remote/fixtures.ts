@@ -1,17 +1,21 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmod, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, lstat, mkdir, mkdtemp, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
 import { createServer, connect } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
 import { generateRemoteToken } from '../../../src/server/remote/auth.js';
+import { resolveGitExecutable } from '../../../src/server/remote/git.js';
 import { syntheticEmbeddingConfig } from '../../benchmarks/performance/synthetic-provider.js';
 import { mcpHeadersFor, type JsonRpcRequest } from '../../shared/mcp-request.js';
 
+// Fixture git runs the same resolved, non-writable executable as production with a fixed PATH (Sonar S4036).
+const GIT_BIN = await resolveGitExecutable();
 const GIT_ENV = {
-  ...process.env,
+  PATH: path.dirname(GIT_BIN),
+  HOME: os.tmpdir(),
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_AUTHOR_NAME: 'Fixture',
@@ -21,7 +25,7 @@ const GIT_ENV = {
 };
 
 export const git = (cwd: string, ...args: string[]): string =>
-  execFileSync('git', args, { cwd, env: GIT_ENV, encoding: 'utf8' }).trim();
+  execFileSync(GIT_BIN, args, { cwd, env: GIT_ENV, encoding: 'utf8' }).trim();
 
 export const EXTERNAL_HOST = 'pilot.example.ts.net';
 export const WORKSPACE_ID = 'pilot';
@@ -75,6 +79,16 @@ export const isListening = (port: number): Promise<boolean> =>
   });
 
 const sha256Of = (token: string): string => createHash('sha256').update(token).digest('hex');
+
+/** `chmod -R` without spawning a PATH-resolved program; symlinks are left untouched (as GNU chmod -R does). */
+async function chmodTree(target: string, transform: (mode: number) => number): Promise<void> {
+  const info = await lstat(target);
+  if (info.isSymbolicLink()) return;
+  if (info.isDirectory()) {
+    for (const name of await readdir(target)) await chmodTree(path.join(target, name), transform);
+  }
+  await chmod(target, transform(info.mode & 0o7777));
+}
 
 export async function createRemoteFixture(): Promise<RemoteFixture> {
   const base = await realpath(await mkdtemp(path.join(os.tmpdir(), 'nexus-remote-pilot-')));
@@ -159,13 +173,10 @@ export async function createRemoteFixture(): Promise<RemoteFixture> {
   await writeFile(path.join(root, '.git', 'info', 'exclude'), '.nexus/\n', { flag: 'a' });
   await mkdir(path.join(root, '.nexus'), { mode: 0o700 });
   const makeReadOnly = async (): Promise<void> => {
-    execFileSync('chmod', ['-R', 'a-w', root]);
+    await chmodTree(root, (mode) => mode & ~0o222);
     await chmod(path.join(root, '.nexus'), 0o700);
   };
-  const makeWritable = (): Promise<void> => {
-    execFileSync('chmod', ['-R', 'u+w', root]);
-    return Promise.resolve();
-  };
+  const makeWritable = (): Promise<void> => chmodTree(root, (mode) => mode | 0o200);
   await makeReadOnly();
 
   return {
