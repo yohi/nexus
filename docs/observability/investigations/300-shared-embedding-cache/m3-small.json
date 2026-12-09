@@ -1,0 +1,578 @@
+{
+  "measuredAt": "2026-12-09T06:35:26.970Z",
+  "profile": "small",
+  "comparisons": [
+    {
+      "profile": "small",
+      "level": "same_commit",
+      "targetManifestDigest": "ec03dd3e1025fb34c382f66e86f702ae4474e931fa4bbcf743fc5c0fcc708c6a",
+      "source": {
+        "status": "valid",
+        "expectedKeys": 1807,
+        "effectiveKeys": 1807,
+        "submittedInputs": 1807,
+        "runtimeReadyMs": 8738.063809,
+        "capacity": {
+          "entries": 1807,
+          "vectorPayloadBytes": 4767702,
+          "keyBytes": 256594,
+          "payloadBytesPerEntry": 2638.4626452684006,
+          "dimensions": 128,
+          "sqliteFileBytes": 8646656,
+          "sqlitePageBytes": 8613888,
+          "sqliteFreelistBytes": 0
+        }
+      },
+      "targetRequiredKeys": 1807,
+      "seededKeys": 1807,
+      "expectedUnsharedKeys": 0,
+      "seed": {
+        "seededKeys": 1807,
+        "batches": 4,
+        "maxBatchSize": 512,
+        "durationMs": 68.39162400000168
+      },
+      "runs": [
+        {
+          "condition": "cold",
+          "order": 0,
+          "status": "valid",
+          "endpoints": {
+            "runtime_ready_ms": 8509.563111000001,
+            "audit_validation_ms": 97.73318599999766,
+            "retrieval_probe_ms": 2.2884760000015376,
+            "audited_ready_ms": 8609.584773,
+            "indexing_diagnostic_ms": 8462,
+            "indexing_operation_ms": 8478.269925999999
+          },
+          "submittedInputs": 1807,
+          "providerCalls": 7,
+          "outcomes": {
+            "l1_hit": 212,
+            "l2_hit": 0,
+            "miss": 1888
+          },
+          "distinctProviderKeys": 1807,
+          "fidelity": {
+            "submittedOccurrences": 1807,
+            "submittedUniqueKeys": 1807,
+            "missOccurrences": 1888,
+            "missUniqueKeys": 1807,
+            "l1HitOccurrences": 212,
+            "l2HitOccurrences": 0,
+            "seededKeysResubmitted": 0,
+            "seededKeysMissed": 0,
+            "seededKeysNotLookedUp": 0,
+            "missKeysWithoutInput": 0,
+            "inputKeysWithoutMiss": 0,
+            "expectedUnsharedNotSubmitted": 0,
+            "submittedOutsideExpected": 0,
+            "missingIdentity": false,
+            "valid": true
+          },
+          "capacity": {
+            "entries": 1807,
+            "vectorPayloadBytes": 4767702,
+            "keyBytes": 256594,
+            "payloadBytesPerEntry": 2638.4626452684006,
+            "dimensions": 128,
+            "sqliteFileBytes": 8646656,
+            "sqlitePageBytes": 8613888,
+            "sqliteFreelistBytes": 0
+          },
+          "artifactBytes": {
+            "metadataBytes": 8646656,
+            "vectorBytes": 2520840,
+            "totalBytes": 11167496,
+            "measurement": "apparent_bytes",
+            "phase": "settled"
+          }
+        },
+        {
+          "condition": "seeded",
+          "order": 1,
+          "status": "valid",
+          "endpoints": {
+            "runtime_ready_ms": 7758.073687,
+            "audit_validation_ms": 103.64053499999864,
+            "retrieval_probe_ms": 4.259371000000101,
+            "audited_ready_ms": 7865.973592999999,
+            "indexing_diagnostic_ms": 7705,
+            "indexing_operation_ms": 7719.016151
+          },
+          "submittedInputs": 0,
+          "providerCalls": 0,
+          "outcomes": {
+            "l1_hit": 212,
+            "l2_hit": 1888,
+            "miss": 0
+          },
+          "distinctProviderKeys": 0,
+          "fidelity": {
+            "submittedOccurrences": 0,
+            "submittedUniqueKeys": 0,
+            "missOccurrences": 0,
+            "missUniqueKeys": 0,
+            "l1HitOccurrences": 212,
+            "l2HitOccurrences": 1888,
+            "seededKeysResubmitted": 0,
+            "seededKeysMissed": 0,
+            "seededKeysNotLookedUp": 0,
+            "missKeysWithoutInput": 0,
+            "inputKeysWithoutMiss": 0,
+            "expectedUnsharedNotSubmitted": 0,
+            "submittedOutsideExpected": 0,
+            "missingIdentity": false,
+            "valid": true
+          },
+          "capacity": {
+            "entries": 1807,
+            "vectorPayloadBytes": 4767702,
+            "keyBytes": 256594,
+            "payloadBytesPerEntry": 2638.4626452684006,
+            "dimensions": 128,
+            "sqliteFileBytes": 8650752,
+            "sqlitePageBytes": 8617984,
+            "sqliteFreelistBytes": 0
+          },
+          "artifactBytes": {
+            "metadataBytes": 8650752,
+            "vectorBytes": 2520843,
+            "totalBytes": 11171595,
+            "measurement": "apparent_bytes",
+            "phase": "settled"
+          }
+        }
+      ]
+    },
+    {
+      "profile": "small",
+      "level": "increment_1m1a1d",
+      "targetManifestDigest": "976cd6ca0f9d8266c3314080643b002af307f40f6074a0c62f6930585fd3d3a7",
+      "source": {
+        "status": "valid",
+        "expectedKeys": 1807,
+        "effectiveKeys": 1807,
+        "submittedInputs": 1807,
+        "runtimeReadyMs": 9152.477636,
+        "capacity": {
+          "entries": 1807,
+          "vectorPayloadBytes": 4767702,
+          "keyBytes": 256594,
+          "payloadBytesPerEntry": 2638.4626452684006,
+          "dimensions": 128,
+          "sqliteFileBytes": 8646656,
+          "sqlitePageBytes": 8613888,
+          "sqliteFreelistBytes": 0
+        }
+      },
+      "targetRequiredKeys": 1808,
+      "seededKeys": 1771,
+      "expectedUnsharedKeys": 37,
+      "seed": {
+        "seededKeys": 1771,
+        "batches": 4,
+        "maxBatchSize": 512,
+        "durationMs": 66.11798799999815
+      },
+      "runs": [
+        {
+          "condition": "seeded",
+          "order": 0,
+          "status": "valid",
+          "endpoints": {
+            "runtime_ready_ms": 9119.543429999998,
+            "audit_validation_ms": 114.83432500000345,
+            "retrieval_probe_ms": 4.327992999998969,
+            "audited_ready_ms": 9238.705748,
+            "indexing_diagnostic_ms": 9071,
+            "indexing_operation_ms": 9081.828720999998
+          },
+          "submittedInputs": 37,
+          "providerCalls": 2,
+          "outcomes": {
+            "l1_hit": 211,
+            "l2_hit": 1852,
+            "miss": 37
+          },
+          "distinctProviderKeys": 37,
+          "fidelity": {
+            "submittedOccurrences": 37,
+            "submittedUniqueKeys": 37,
+            "missOccurrences": 37,
+            "missUniqueKeys": 37,
+            "l1HitOccurrences": 211,
+            "l2HitOccurrences": 1852,
+            "seededKeysResubmitted": 0,
+            "seededKeysMissed": 0,
+            "seededKeysNotLookedUp": 0,
+            "missKeysWithoutInput": 0,
+            "inputKeysWithoutMiss": 0,
+            "expectedUnsharedNotSubmitted": 0,
+            "submittedOutsideExpected": 0,
+            "missingIdentity": false,
+            "valid": true
+          },
+          "capacity": {
+            "entries": 1808,
+            "vectorPayloadBytes": 4770386,
+            "keyBytes": 256736,
+            "payloadBytesPerEntry": 2638.487831858407,
+            "dimensions": 128,
+            "sqliteFileBytes": 8650752,
+            "sqlitePageBytes": 8617984,
+            "sqliteFreelistBytes": 0
+          },
+          "artifactBytes": {
+            "metadataBytes": 8650752,
+            "vectorBytes": 2520903,
+            "totalBytes": 11171655,
+            "measurement": "apparent_bytes",
+            "phase": "settled"
+          }
+        },
+        {
+          "condition": "cold",
+          "order": 1,
+          "status": "valid",
+          "endpoints": {
+            "runtime_ready_ms": 9425.631218000002,
+            "audit_validation_ms": 191.36131999999634,
+            "retrieval_probe_ms": 4.278182000001834,
+            "audited_ready_ms": 9621.27072,
+            "indexing_diagnostic_ms": 9381,
+            "indexing_operation_ms": 9390.242944999998
+          },
+          "submittedInputs": 1808,
+          "providerCalls": 7,
+          "outcomes": {
+            "l1_hit": 211,
+            "l2_hit": 0,
+            "miss": 1889
+          },
+          "distinctProviderKeys": 1808,
+          "fidelity": {
+            "submittedOccurrences": 1808,
+            "submittedUniqueKeys": 1808,
+            "missOccurrences": 1889,
+            "missUniqueKeys": 1808,
+            "l1HitOccurrences": 211,
+            "l2HitOccurrences": 0,
+            "seededKeysResubmitted": 0,
+            "seededKeysMissed": 0,
+            "seededKeysNotLookedUp": 0,
+            "missKeysWithoutInput": 0,
+            "inputKeysWithoutMiss": 0,
+            "expectedUnsharedNotSubmitted": 0,
+            "submittedOutsideExpected": 0,
+            "missingIdentity": false,
+            "valid": true
+          },
+          "capacity": {
+            "entries": 1808,
+            "vectorPayloadBytes": 4770386,
+            "keyBytes": 256736,
+            "payloadBytesPerEntry": 2638.487831858407,
+            "dimensions": 128,
+            "sqliteFileBytes": 8663040,
+            "sqlitePageBytes": 8630272,
+            "sqliteFreelistBytes": 0
+          },
+          "artifactBytes": {
+            "metadataBytes": 8663040,
+            "vectorBytes": 2520906,
+            "totalBytes": 11183946,
+            "measurement": "apparent_bytes",
+            "phase": "settled"
+          }
+        }
+      ]
+    },
+    {
+      "profile": "small",
+      "level": "modified_10pct",
+      "targetManifestDigest": "735f01adc0f0d700ae3c4efc264cb4f7bdb2db0a9e5e444ae9328b3ff96fc3e0",
+      "source": {
+        "status": "valid",
+        "expectedKeys": 1807,
+        "effectiveKeys": 1807,
+        "submittedInputs": 1807,
+        "runtimeReadyMs": 8735.297201000001,
+        "capacity": {
+          "entries": 1807,
+          "vectorPayloadBytes": 4767702,
+          "keyBytes": 256594,
+          "payloadBytesPerEntry": 2638.4626452684006,
+          "dimensions": 128,
+          "sqliteFileBytes": 8646656,
+          "sqlitePageBytes": 8613888,
+          "sqliteFreelistBytes": 0
+        }
+      },
+      "targetRequiredKeys": 1807,
+      "seededKeys": 1627,
+      "expectedUnsharedKeys": 180,
+      "seed": {
+        "seededKeys": 1627,
+        "batches": 4,
+        "maxBatchSize": 512,
+        "durationMs": 148.0457380000007
+      },
+      "runs": [
+        {
+          "condition": "cold",
+          "order": 0,
+          "status": "valid",
+          "endpoints": {
+            "runtime_ready_ms": 9524.994143000004,
+            "audit_validation_ms": 193.4756469999993,
+            "retrieval_probe_ms": 4.436912000004668,
+            "audited_ready_ms": 9722.906702000007,
+            "indexing_diagnostic_ms": 9457,
+            "indexing_operation_ms": 9466.156871
+          },
+          "submittedInputs": 1807,
+          "providerCalls": 7,
+          "outcomes": {
+            "l1_hit": 212,
+            "l2_hit": 0,
+            "miss": 1888
+          },
+          "distinctProviderKeys": 1807,
+          "fidelity": {
+            "submittedOccurrences": 1807,
+            "submittedUniqueKeys": 1807,
+            "missOccurrences": 1888,
+            "missUniqueKeys": 1807,
+            "l1HitOccurrences": 212,
+            "l2HitOccurrences": 0,
+            "seededKeysResubmitted": 0,
+            "seededKeysMissed": 0,
+            "seededKeysNotLookedUp": 0,
+            "missKeysWithoutInput": 0,
+            "inputKeysWithoutMiss": 0,
+            "expectedUnsharedNotSubmitted": 0,
+            "submittedOutsideExpected": 0,
+            "missingIdentity": false,
+            "valid": true
+          },
+          "capacity": {
+            "entries": 1807,
+            "vectorPayloadBytes": 4767702,
+            "keyBytes": 256594,
+            "payloadBytesPerEntry": 2638.4626452684006,
+            "dimensions": 128,
+            "sqliteFileBytes": 8646656,
+            "sqlitePageBytes": 8613888,
+            "sqliteFreelistBytes": 0
+          },
+          "artifactBytes": {
+            "metadataBytes": 8646656,
+            "vectorBytes": 2521033,
+            "totalBytes": 11167689,
+            "measurement": "apparent_bytes",
+            "phase": "settled"
+          }
+        },
+        {
+          "condition": "seeded",
+          "order": 1,
+          "status": "valid",
+          "endpoints": {
+            "runtime_ready_ms": 8696.156514000002,
+            "audit_validation_ms": 165.3509170000034,
+            "retrieval_probe_ms": 2.344343000004301,
+            "audited_ready_ms": 8863.85177400001,
+            "indexing_diagnostic_ms": 8630,
+            "indexing_operation_ms": 8639.851293
+          },
+          "submittedInputs": 180,
+          "providerCalls": 6,
+          "outcomes": {
+            "l1_hit": 212,
+            "l2_hit": 1708,
+            "miss": 180
+          },
+          "distinctProviderKeys": 180,
+          "fidelity": {
+            "submittedOccurrences": 180,
+            "submittedUniqueKeys": 180,
+            "missOccurrences": 180,
+            "missUniqueKeys": 180,
+            "l1HitOccurrences": 212,
+            "l2HitOccurrences": 1708,
+            "seededKeysResubmitted": 0,
+            "seededKeysMissed": 0,
+            "seededKeysNotLookedUp": 0,
+            "missKeysWithoutInput": 0,
+            "inputKeysWithoutMiss": 0,
+            "expectedUnsharedNotSubmitted": 0,
+            "submittedOutsideExpected": 0,
+            "missingIdentity": false,
+            "valid": true
+          },
+          "capacity": {
+            "entries": 1807,
+            "vectorPayloadBytes": 4767702,
+            "keyBytes": 256594,
+            "payloadBytesPerEntry": 2638.4626452684006,
+            "dimensions": 128,
+            "sqliteFileBytes": 8642560,
+            "sqlitePageBytes": 8609792,
+            "sqliteFreelistBytes": 0
+          },
+          "artifactBytes": {
+            "metadataBytes": 8642560,
+            "vectorBytes": 2521035,
+            "totalBytes": 11163595,
+            "measurement": "apparent_bytes",
+            "phase": "settled"
+          }
+        }
+      ]
+    },
+    {
+      "profile": "small",
+      "level": "modified_30pct",
+      "targetManifestDigest": "8ff11e1368ea8bc3f4c2c0bc31a7f62bc36fae49f2e0fb73f2765b0765ae19ed",
+      "source": {
+        "status": "valid",
+        "expectedKeys": 1807,
+        "effectiveKeys": 1807,
+        "submittedInputs": 1807,
+        "runtimeReadyMs": 7650.403004000007,
+        "capacity": {
+          "entries": 1807,
+          "vectorPayloadBytes": 4767702,
+          "keyBytes": 256594,
+          "payloadBytesPerEntry": 2638.4626452684006,
+          "dimensions": 128,
+          "sqliteFileBytes": 8646656,
+          "sqlitePageBytes": 8613888,
+          "sqliteFreelistBytes": 0
+        }
+      },
+      "targetRequiredKeys": 1807,
+      "seededKeys": 1267,
+      "expectedUnsharedKeys": 540,
+      "seed": {
+        "seededKeys": 1267,
+        "batches": 3,
+        "maxBatchSize": 512,
+        "durationMs": 48.65815499999735
+      },
+      "runs": [
+        {
+          "condition": "seeded",
+          "order": 0,
+          "status": "valid",
+          "endpoints": {
+            "runtime_ready_ms": 8311.08233199999,
+            "audit_validation_ms": 106.06123400000797,
+            "retrieval_probe_ms": 3.5967319999908796,
+            "audited_ready_ms": 8420.74029799999,
+            "indexing_diagnostic_ms": 8254,
+            "indexing_operation_ms": 8261.104212999999
+          },
+          "submittedInputs": 540,
+          "providerCalls": 7,
+          "outcomes": {
+            "l1_hit": 212,
+            "l2_hit": 1348,
+            "miss": 540
+          },
+          "distinctProviderKeys": 540,
+          "fidelity": {
+            "submittedOccurrences": 540,
+            "submittedUniqueKeys": 540,
+            "missOccurrences": 540,
+            "missUniqueKeys": 540,
+            "l1HitOccurrences": 212,
+            "l2HitOccurrences": 1348,
+            "seededKeysResubmitted": 0,
+            "seededKeysMissed": 0,
+            "seededKeysNotLookedUp": 0,
+            "missKeysWithoutInput": 0,
+            "inputKeysWithoutMiss": 0,
+            "expectedUnsharedNotSubmitted": 0,
+            "submittedOutsideExpected": 0,
+            "missingIdentity": false,
+            "valid": true
+          },
+          "capacity": {
+            "entries": 1807,
+            "vectorPayloadBytes": 4767484,
+            "keyBytes": 256594,
+            "payloadBytesPerEntry": 2638.3420033204206,
+            "dimensions": 128,
+            "sqliteFileBytes": 8650752,
+            "sqlitePageBytes": 8617984,
+            "sqliteFreelistBytes": 0
+          },
+          "artifactBytes": {
+            "metadataBytes": 8650752,
+            "vectorBytes": 2521675,
+            "totalBytes": 11172427,
+            "measurement": "apparent_bytes",
+            "phase": "settled"
+          }
+        },
+        {
+          "condition": "cold",
+          "order": 1,
+          "status": "valid",
+          "endpoints": {
+            "runtime_ready_ms": 8900.762010999999,
+            "audit_validation_ms": 109.83753499999875,
+            "retrieval_probe_ms": 2.9069889999955194,
+            "audited_ready_ms": 9013.506534999993,
+            "indexing_diagnostic_ms": 8832,
+            "indexing_operation_ms": 8857.776205000002
+          },
+          "submittedInputs": 1807,
+          "providerCalls": 7,
+          "outcomes": {
+            "l1_hit": 212,
+            "l2_hit": 0,
+            "miss": 1888
+          },
+          "distinctProviderKeys": 1807,
+          "fidelity": {
+            "submittedOccurrences": 1807,
+            "submittedUniqueKeys": 1807,
+            "missOccurrences": 1888,
+            "missUniqueKeys": 1807,
+            "l1HitOccurrences": 212,
+            "l2HitOccurrences": 0,
+            "seededKeysResubmitted": 0,
+            "seededKeysMissed": 0,
+            "seededKeysNotLookedUp": 0,
+            "missKeysWithoutInput": 0,
+            "inputKeysWithoutMiss": 0,
+            "expectedUnsharedNotSubmitted": 0,
+            "submittedOutsideExpected": 0,
+            "missingIdentity": false,
+            "valid": true
+          },
+          "capacity": {
+            "entries": 1807,
+            "vectorPayloadBytes": 4767484,
+            "keyBytes": 256594,
+            "payloadBytesPerEntry": 2638.3420033204206,
+            "dimensions": 128,
+            "sqliteFileBytes": 8658944,
+            "sqlitePageBytes": 8626176,
+            "sqliteFreelistBytes": 0
+          },
+          "artifactBytes": {
+            "metadataBytes": 8658944,
+            "vectorBytes": 2521675,
+            "totalBytes": 11180619,
+            "measurement": "apparent_bytes",
+            "phase": "settled"
+          }
+        }
+      ]
+    }
+  ]
+}
