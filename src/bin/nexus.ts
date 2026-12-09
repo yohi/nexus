@@ -91,6 +91,11 @@ const commands: readonly CliCommand[] = [
     summary: "Start the local MCP v2 HTTP server (loopback only)",
     run: (args) => import("./commands/serve.js").then((module) => module.main(args)),
   },
+  {
+    name: "serve-remote",
+    summary: "Start the remote read-only MCP server (private network, token auth)",
+    run: (args) => import("./commands/serve-remote.js").then((module) => module.main(args)),
+  },
 ];
 
 const argv = process.argv.slice(2);

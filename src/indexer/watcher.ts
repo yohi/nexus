@@ -211,6 +211,13 @@ export class FileWatcher {
   }
 
   private handleFsEvent(type: IndexEventType, absolutePath: string): void {
+    if (this.options.onSourceEvent !== undefined) {
+      try {
+        this.options.onSourceEvent({ type, filePath: path.relative(this.options.projectRoot, absolutePath) });
+      } catch (error) {
+        console.error("[Nexus Watcher] onSourceEvent failed:", error);
+      }
+    }
     if (this.shouldIgnore(absolutePath)) {
       return;
     }

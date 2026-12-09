@@ -3,7 +3,7 @@ import { rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { finished } from 'node:stream/promises';
 
-export function createRuntimeLogging(storageRoot: string) {
+export function createRuntimeLogging(storageRoot: string, options: { readonly redact?: (text: string) => string } = {}) {
   const LOG_MAX_BYTES = 10 * 1024 * 1024;
   const LOG_MAX_FILES = 5;
   const logFilePath = join(storageRoot, 'indexer.log');
@@ -55,7 +55,9 @@ export function createRuntimeLogging(storageRoot: string) {
     }
   };
 
-  const onLog = (msg: string) => {
+  const redact = options.redact;
+  const onLog = (rawMsg: string) => {
+    const msg = redact === undefined ? rawMsg : redact(rawMsg);
     const timestamp = new Date().toISOString();
     const line = `[${timestamp}] ${msg}\n`;
     try {
