@@ -53,3 +53,30 @@ Typical guidance:
 - GPU 16 GiB+ VRAM: `4`-`8`
 
 Increase gradually and stop before dead-letter/abandoned work begins to grow.
+
+## Shared embedding cache across Git worktrees (opt-in)
+
+Sibling Git worktrees of one repository can reuse embedding vectors that another worktree already computed with
+an identical embedding configuration (same provider, model, dimensions, endpoint, credentials, headers and
+`ollamaNumThread`). It is disabled by default and is most useful for slow local providers such as CPU-only Ollama.
+
+| Key | Environment variable | Default |
+| --- | --- | --- |
+| `embeddingCache.shared.enabled` | `NEXUS_SHARED_EMBEDDING_CACHE` (`true`/`false`, `1`/`0`) | `false` |
+| `embeddingCache.shared.directory` | `NEXUS_SHARED_EMBEDDING_CACHE_DIR` (absolute path) | `${XDG_CACHE_HOME:-$HOME/.cache}/nexus/shared-embeddings-v1` |
+| `embeddingCache.shared.maxBytes` | `NEXUS_SHARED_EMBEDDING_CACHE_MAX_BYTES` (≥ 67108864) | `2147483648` |
+| `embeddingCache.shared.maxUnusedDays` | — | `90` |
+
+```json
+{ "embeddingCache": { "shared": { "enabled": true } } }
+```
+
+- Only immutable vectors are shared, in one SQLite store per repository under the root directory (a digest names
+  the subdirectory; no repository path is stored). Each worktree keeps its own `.nexus` state, including its local
+  embedding cache, catalog, vectors and dead-letter queue.
+- `maxBytes` is a soft limit on SQLite logical usage, not a hard bound on file size or WAL. Above it, new vectors
+  are not published and old ones are evicted gradually; vectors unused for `maxUnusedDays` are evicted anyway.
+- Invalid values for these keys are configuration errors. A non-Git project, an unsafe or network-filesystem
+  location, or any shared-store failure only disables the shared cache; indexing continues normally.
+- The shared directory can be deleted at any time when no Nexus runtime of that repository is running. Directories
+  of deleted repositories are not removed automatically.

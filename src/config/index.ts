@@ -3,7 +3,7 @@ import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import path from 'node:path';
 
-import type { Config, EmbeddingConfig, IndexingConfig, LspConfig } from '../types/index.js';
+import type { Config, EmbeddingConfig, IndexingConfig, LspConfig, SharedEmbeddingCacheConfig } from '../types/index.js';
 
 export interface LoadConfigOptions {
   projectRoot: string;
@@ -14,6 +14,10 @@ export interface LoadConfigOptions {
 }
 
 export const DEFAULT_OLLAMA_NUM_THREAD = 2;
+export const MIN_SHARED_EMBEDDING_CACHE_BYTES = 67_108_864;
+export const DEFAULT_SHARED_EMBEDDING_CACHE: Readonly<SharedEmbeddingCacheConfig> = Object.freeze({
+  enabled: false, directory: null, maxBytes: 2_147_483_648, maxUnusedDays: 90,
+});
 export const MAX_OLLAMA_NUM_THREAD = 16;
 export const DEFAULT_OLLAMA_LOCK_TIMEOUT_MS = 300_000;
 
@@ -103,6 +107,7 @@ const DEFAULT_CONFIG = (projectRoot: string): Config => ({
   },
   embedding: { ...DEFAULT_EMBEDDING },
   indexing: { ...DEFAULT_INDEXING },
+  embeddingCache: { shared: { ...DEFAULT_SHARED_EMBEDDING_CACHE } },
   packageMode: false,
   lsp: defaultLspConfig(),
 });
@@ -193,6 +198,7 @@ export const loadConfig = async (options: LoadConfigOptions): Promise<Config> =>
         validatePositiveInt(fileConfig.indexing?.embedBatchWindowSize) ??
         defaults.indexing.embedBatchWindowSize,
     },
+    embeddingCache: { shared: resolveSharedEmbeddingCache(env, fileConfig.embeddingCache) },
     ...(options.transportMode === 'v2-http'
       ? {
           http: {
@@ -595,6 +601,63 @@ const withSecretIgnorePaths = (paths: string[] | undefined): string[] => {
   }
   return result;
 };
+
+/**
+ * Resolves `embeddingCache.shared` (#300). Unlike most keys, invalid values are configuration errors because the
+ * feature is an explicit opt-in that writes outside the project.
+ */
+function resolveSharedEmbeddingCache(env: NodeJS.ProcessEnv, fileValue: unknown): SharedEmbeddingCacheConfig {
+  const fail = (key: string, expected: string): never => {
+    throw new Error(`Invalid ${key}: expected ${expected}.`);
+  };
+  const shared: Record<string, unknown> = (() => {
+    if (fileValue === undefined) return {};
+    if (fileValue === null || typeof fileValue !== 'object' || Array.isArray(fileValue)) return fail('embeddingCache', 'an object');
+    const nested = (fileValue as Record<string, unknown>).shared;
+    if (nested === undefined) return {};
+    if (nested === null || typeof nested !== 'object' || Array.isArray(nested)) return fail('embeddingCache.shared', 'an object');
+    return nested as Record<string, unknown>;
+  })();
+  const resolved = { ...DEFAULT_SHARED_EMBEDDING_CACHE };
+  if (shared.enabled !== undefined) {
+    if (typeof shared.enabled !== 'boolean') fail('embeddingCache.shared.enabled', 'a boolean');
+    resolved.enabled = shared.enabled as boolean;
+  }
+  if (shared.directory !== undefined && shared.directory !== null) {
+    if (typeof shared.directory !== 'string' || !path.isAbsolute(shared.directory)) fail('embeddingCache.shared.directory', 'an absolute path or null');
+    resolved.directory = shared.directory as string;
+  }
+  if (shared.maxBytes !== undefined) {
+    if (validatePositiveInt(shared.maxBytes) === undefined || (shared.maxBytes as number) < MIN_SHARED_EMBEDDING_CACHE_BYTES) {
+      fail('embeddingCache.shared.maxBytes', `an integer >= ${MIN_SHARED_EMBEDDING_CACHE_BYTES}`);
+    }
+    resolved.maxBytes = shared.maxBytes as number;
+  }
+  if (shared.maxUnusedDays !== undefined) {
+    if (validatePositiveInt(shared.maxUnusedDays) === undefined) fail('embeddingCache.shared.maxUnusedDays', 'an integer >= 1');
+    resolved.maxUnusedDays = shared.maxUnusedDays as number;
+  }
+  const enabledEnv = env.NEXUS_SHARED_EMBEDDING_CACHE;
+  if (enabledEnv !== undefined) {
+    const parsed = asBoolean(enabledEnv);
+    if (parsed === undefined) fail('NEXUS_SHARED_EMBEDDING_CACHE', '"true" or "false" (or 1/0)');
+    resolved.enabled = parsed as boolean;
+  }
+  const directoryEnv = asString(env.NEXUS_SHARED_EMBEDDING_CACHE_DIR);
+  if (directoryEnv !== undefined) {
+    if (!path.isAbsolute(directoryEnv)) fail('NEXUS_SHARED_EMBEDDING_CACHE_DIR', 'an absolute path');
+    resolved.directory = directoryEnv;
+  }
+  const maxBytesEnv = env.NEXUS_SHARED_EMBEDDING_CACHE_MAX_BYTES;
+  if (maxBytesEnv !== undefined) {
+    const parsed = asPositiveInt(maxBytesEnv);
+    if (parsed === undefined || parsed < MIN_SHARED_EMBEDDING_CACHE_BYTES) {
+      fail('NEXUS_SHARED_EMBEDDING_CACHE_MAX_BYTES', `an integer >= ${MIN_SHARED_EMBEDDING_CACHE_BYTES}`);
+    }
+    resolved.maxBytes = parsed as number;
+  }
+  return resolved;
+}
 
 const readJsonFile = async (configPath: string): Promise<Partial<Config>> => {
   try {
