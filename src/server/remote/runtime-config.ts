@@ -8,6 +8,12 @@ import { runGit } from './git.js';
 
 const BINDING_FILE = 'remote-binding.json';
 
+/**
+ * Nexus storage directory inside `storageRoot` (ledger ruling): the binding marker sits in `storageRoot` itself, and
+ * the existing storage-ownership claims cover only this subdirectory, so the marker is never an "unexplained entry".
+ */
+export const remoteRuntimeDir = (storageRoot: string): string => path.join(storageRoot, 'runtime');
+
 const isInside = (child: string, parent: string): boolean => {
   const relative = path.relative(parent, child);
   return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
@@ -21,14 +27,15 @@ const isInside = (child: string, parent: string): boolean => {
 export function applyRemoteOverrides(config: Config, remote: RemoteConfig, extraIgnorePaths: readonly string[]): Config {
   const http = config.http ?? { host: '127.0.0.1', maxTopK: remote.limits.maxTopK, maxResultsLimit: remote.limits.maxResults };
   const ignorePaths = [...(config.watcher.ignorePaths ?? [])];
+  const runtimeDir = remoteRuntimeDir(remote.storageRoot);
   for (const entry of extraIgnorePaths) if (!ignorePaths.includes(entry)) ignorePaths.push(entry);
   const overridden: Config = {
     ...config,
     storage: {
       ...config.storage,
-      rootDir: remote.storageRoot,
-      metadataDbPath: path.join(remote.storageRoot, 'metadata.db'),
-      vectorDbPath: path.join(remote.storageRoot, 'vectors'),
+      rootDir: runtimeDir,
+      metadataDbPath: path.join(runtimeDir, 'metadata.db'),
+      vectorDbPath: path.join(runtimeDir, 'vectors'),
     },
     lsp: { ...config.lsp, enabled: false },
     watcher: { ...config.watcher, ignorePaths },
@@ -46,9 +53,10 @@ export async function assertRemoteEffectiveConfig(config: Config, remote: Remote
     throw new RemoteConfigError(`Remote effective configuration rejected: ${rule}`);
   };
   if (path.resolve(config.projectRoot) !== remote.workspace.root) fail('project root is not the workspace root');
-  if (path.resolve(config.storage.rootDir) !== remote.storageRoot) fail('storage root is not storageRoot');
+  const runtimeDir = remoteRuntimeDir(remote.storageRoot);
+  if (path.resolve(config.storage.rootDir) !== runtimeDir) fail('storage root is not the dedicated storageRoot runtime directory');
   for (const target of [config.storage.metadataDbPath, config.storage.vectorDbPath]) {
-    if (!isInside(path.resolve(target), remote.storageRoot)) fail('a storage path is outside storageRoot');
+    if (!isInside(path.resolve(target), runtimeDir)) fail('a storage path is outside the dedicated storage directory');
   }
   if (config.lsp.enabled) fail('LSP must be disabled');
   if (config.embeddingCache?.shared.enabled === true) fail('the shared embedding cache must be disabled');

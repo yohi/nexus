@@ -11,6 +11,7 @@ import {
   assertRemoteEffectiveConfig,
   ensureStorageBinding,
   listIgnoredEntries,
+  remoteRuntimeDir,
 } from '../../../../src/server/remote/runtime-config.js';
 import { DEFAULT_REMOTE_LIMITS } from '../../../../src/server/remote/types.js';
 import type { Config } from '../../../../src/types/index.js';
@@ -55,9 +56,11 @@ describe('applyRemoteOverrides / assertRemoteEffectiveConfig', () => {
       remote(),
       ['secret.log', 'build/'],
     );
-    expect(config.storage.rootDir).toBe(storageRoot);
-    expect(config.storage.metadataDbPath).toBe(path.join(storageRoot, 'metadata.db'));
-    expect(config.storage.vectorDbPath).toBe(path.join(storageRoot, 'vectors'));
+    // The binding marker lives in storageRoot itself; Nexus's storage-ownership claims cover storageRoot/runtime.
+    expect(config.storage.rootDir).toBe(path.join(storageRoot, 'runtime'));
+    expect(remoteRuntimeDir(storageRoot)).toBe(path.join(storageRoot, 'runtime'));
+    expect(config.storage.metadataDbPath).toBe(path.join(storageRoot, 'runtime', 'metadata.db'));
+    expect(config.storage.vectorDbPath).toBe(path.join(storageRoot, 'runtime', 'vectors'));
     expect(config.lsp.enabled).toBe(false);
     expect(config.embeddingCache?.shared.enabled ?? false).toBe(false);
     expect(config.http?.maxTopK).toBe(20);
@@ -71,6 +74,7 @@ describe('applyRemoteOverrides / assertRemoteEffectiveConfig', () => {
     const cases: Config[] = [
       { ...good, storage: { ...good.storage, metadataDbPath: path.join(root, '.nexus', 'metadata.db') } },
       { ...good, storage: { ...good.storage, rootDir: path.join(root, '.nexus') } },
+      { ...good, storage: { ...good.storage, rootDir: storageRoot } },
       { ...good, lsp: { ...good.lsp, enabled: true } },
       { ...good, embeddingCache: { shared: { enabled: true, directory: null, maxBytes: 1, maxUnusedDays: 1 } } },
       { ...good, projectRoot: base },
