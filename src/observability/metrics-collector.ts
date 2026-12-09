@@ -1,6 +1,7 @@
 import { Registry, Gauge, Counter, Histogram } from 'prom-client';
 import path from 'node:path';
-import type { EmbeddingCacheOutcome, MetricsHooks } from './types.js';
+import { SHARED_EMBEDDING_STATE_KINDS } from './types.js';
+import type { EmbeddingCacheOutcome, MetricsHooks, SharedEmbeddingEventKind, SharedEmbeddingStateKind } from './types.js';
 import type { BackpressureState } from '../indexer/event-queue.js';
 
 const BACKPRESSURE_STATES = ['normal', 'overflow', 'full_scan'] as const satisfies readonly BackpressureState[];
@@ -10,6 +11,7 @@ const TOOL_DURATION_BUCKETS = [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
 const SEARCH_RESULTS_BUCKETS = [0, 1, 5, 10, 25, 50, 100, 250];
 const EMBEDDING_DURATION_BUCKETS = [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30];
 const EMBEDDING_BATCH_SIZE_BUCKETS = [1, 2, 5, 10, 25, 50, 100, 250];
+const SHARED_EMBEDDING_COUNTER_KINDS = ['rejected', 'published', 'publish_skipped', 'publish_conflict', 'gc_deleted'] as const;
 export class MetricsCollector implements MetricsHooks {
 
 
@@ -20,6 +22,9 @@ export class MetricsCollector implements MetricsHooks {
   private readonly droppedCounter: Counter;
   private readonly chunksCounter: Counter;
   private readonly embeddingCacheLookups: Counter<'outcome'>;
+  private readonly sharedEmbeddingCounters: Map<SharedEmbeddingEventKind, Counter>;
+  private readonly sharedEmbeddingBytes: Counter<'direction'>;
+  private readonly sharedEmbeddingState: Gauge<'state'>;
   private readonly reindexHistogram: Histogram;
   private readonly dlqSizeGauge: Gauge;
   private readonly recoveryCounter: Counter;
@@ -85,6 +90,26 @@ export class MetricsCollector implements MetricsHooks {
       name: 'nexus_embedding_cache_lookups_total',
       help: 'Terminal embedding cache lookup outcomes per chunk occurrence',
       labelNames: ['outcome'] as const,
+      registers: [this.registry],
+    });
+
+    this.sharedEmbeddingCounters = new Map(SHARED_EMBEDDING_COUNTER_KINDS.map((kind) => [kind, new Counter({
+      name: `nexus_shared_embedding_cache_${kind}_total`,
+      help: `Shared embedding cache ${kind.replaceAll('_', ' ')} vector count`,
+      registers: [this.registry],
+    })]));
+
+    this.sharedEmbeddingBytes = new Counter({
+      name: 'nexus_shared_embedding_cache_bytes_total',
+      help: 'Shared embedding cache vector payload bytes',
+      labelNames: ['direction'] as const,
+      registers: [this.registry],
+    });
+
+    this.sharedEmbeddingState = new Gauge({
+      name: 'nexus_shared_embedding_cache_state',
+      help: 'Shared embedding cache tier state (1 = current)',
+      labelNames: ['state'] as const,
       registers: [this.registry],
     });
 
@@ -235,6 +260,17 @@ export class MetricsCollector implements MetricsHooks {
 
   onEmbeddingCacheLookup(outcome: EmbeddingCacheOutcome, count: number): void {
     this.embeddingCacheLookups.inc({ outcome }, count);
+  }
+
+  onSharedEmbeddingCache(event: { readonly kind: SharedEmbeddingEventKind; readonly count: number }): void {
+    if (event.count <= 0) return;
+    if (event.kind === 'bytes_read') this.sharedEmbeddingBytes.inc({ direction: 'read' }, event.count);
+    else if (event.kind === 'bytes_published') this.sharedEmbeddingBytes.inc({ direction: 'published' }, event.count);
+    else this.sharedEmbeddingCounters.get(event.kind)?.inc(event.count);
+  }
+
+  onSharedEmbeddingState(state: SharedEmbeddingStateKind): void {
+    for (const kind of SHARED_EMBEDDING_STATE_KINDS) this.sharedEmbeddingState.set({ state: kind }, kind === state ? 1 : 0);
   }
 
   onQueueSnapshot(size: number, state: BackpressureState, droppedTotal: number, source = 'default'): void {

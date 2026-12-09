@@ -246,6 +246,20 @@ export interface LspConfig {
   idleTimeoutMs: number;
 }
 
+/** Opt-in repository-scoped shared embedding cache (#300). */
+export interface SharedEmbeddingCacheConfig {
+  enabled: boolean;
+  /** Absolute root directory; null selects ${XDG_CACHE_HOME:-$HOME/.cache}/nexus/shared-embeddings-v1. */
+  directory: string | null;
+  /** Soft limit on SQLite logical usage in bytes. */
+  maxBytes: number;
+  maxUnusedDays: number;
+}
+
+export interface EmbeddingCacheConfig {
+  shared: SharedEmbeddingCacheConfig;
+}
+
 export interface Config {
   projectRoot: string;
   projectName?: string;
@@ -253,6 +267,8 @@ export interface Config {
   watcher: WatcherConfig;
   embedding: EmbeddingConfig;
   indexing: IndexingConfig;
+  /** Absent means the shared embedding cache is disabled. */
+  embeddingCache?: EmbeddingCacheConfig;
   /** Present only when the config was loaded with transportMode="v2-http". */
   http?: HttpConfig | undefined;
   metricsPort?: number;

@@ -297,6 +297,15 @@ owner-only ACL checks are not implemented, so LSP stays `unavailable`.
 
 `index_status` accepts an empty object. Initial full indexing can run in the background while tools are available. Treat initial indexing as successfully completed only when `indexStats.lastIndexedAt` is non-null and `pipelineProgress.lastError` is absent. A `running` pipeline means search is available but may be incomplete. `structuredIndex` reports schema/generation state and rebuild requirements.
 
+`sharedEmbeddingCache` reports the opt-in shared embedding cache across Git
+worktrees as `{ state, reason? }`. `state` is `disabled`, `inactive`, `active`,
+or `degraded`. `reason` is a code only, for example `scope_unavailable`,
+`path_overlap`, `insecure_path`, `network_filesystem`, `corrupt`,
+`schema_mismatch`, `insecure`, `replaced`, `io`, or `reject_threshold`. No path
+is exposed. `inactive` and `degraded` never affect indexing or search results;
+Nexus falls back to the local caches and the provider. See
+[the embedding configuration](configuration/embedding.md).
+
 `reindex` accepts optional `fullRebuild` and `reason` (`manual`,
 `overflow-recovery`, or `startup-reconciliation`). If indexing is already
 running, it reports that state instead of starting a second pipeline. A full

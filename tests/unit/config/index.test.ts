@@ -730,3 +730,64 @@ describe('loadConfig lsp', () => {
     expect(config.watcher.debounceMs).toBe(250);
   });
 });
+
+describe('loadConfig embeddingCache.shared (#300)', () => {
+let tempDir: string | undefined;
+afterEach(async () => {
+  if (tempDir) { await rm(tempDir, { recursive: true, force: true }); tempDir = undefined; }
+});
+  const write = async (value: unknown) => {
+    tempDir = await mkdtemp(path.join(os.tmpdir(), 'nexus-config-'));
+    await writeFile(path.join(tempDir, '.nexus.json'), JSON.stringify(value), 'utf8');
+    return tempDir;
+  };
+
+  it('defaults shared embedding cache to disabled', async () => {
+    tempDir = await mkdtemp(path.join(os.tmpdir(), 'nexus-config-'));
+    const config = await loadConfig({ projectRoot: tempDir, env: {} });
+    expect(config.embeddingCache?.shared).toEqual({ enabled: false, directory: null, maxBytes: 2147483648, maxUnusedDays: 90 });
+  });
+
+  it('reads embeddingCache.shared from .nexus.json', async () => {
+    const root = await write({ embeddingCache: { shared: { enabled: true, directory: '/abs/dir', maxBytes: 67108864, maxUnusedDays: 7 } } });
+    const config = await loadConfig({ projectRoot: root, env: {} });
+    expect(config.embeddingCache?.shared).toEqual({ enabled: true, directory: '/abs/dir', maxBytes: 67108864, maxUnusedDays: 7 });
+  });
+
+  it('env overrides file for shared cache', async () => {
+    const root = await write({ embeddingCache: { shared: { enabled: true, directory: '/file/dir', maxBytes: 67108864 } } });
+    const config = await loadConfig({ projectRoot: root, env: {
+      NEXUS_SHARED_EMBEDDING_CACHE: 'false', NEXUS_SHARED_EMBEDDING_CACHE_DIR: '/env/dir',
+      NEXUS_SHARED_EMBEDDING_CACHE_MAX_BYTES: '134217728' } });
+    expect(config.embeddingCache?.shared).toEqual({ enabled: false, directory: '/env/dir', maxBytes: 134217728, maxUnusedDays: 90 });
+  });
+
+  it('rejects non-boolean env values', async () => {
+    tempDir = await mkdtemp(path.join(os.tmpdir(), 'nexus-config-'));
+    for (const value of ['yes', 'on', 'enabled']) {
+      await expect(loadConfig({ projectRoot: tempDir, env: { NEXUS_SHARED_EMBEDDING_CACHE: value } }))
+        .rejects.toThrow(/NEXUS_SHARED_EMBEDDING_CACHE.*true.*false/);
+    }
+    const accepted = await loadConfig({ projectRoot: tempDir, env: { NEXUS_SHARED_EMBEDDING_CACHE: 'TRUE' } });
+    expect(accepted.embeddingCache?.shared.enabled).toBe(true);
+  });
+
+  it('treats empty shared cache env values as unspecified', async () => {
+    const root = await write({ embeddingCache: { shared: { enabled: true, maxBytes: 134217728 } } });
+    const config = await loadConfig({ projectRoot: root, env: {
+      NEXUS_SHARED_EMBEDDING_CACHE: '', NEXUS_SHARED_EMBEDDING_CACHE_MAX_BYTES: '  ', NEXUS_SHARED_EMBEDDING_CACHE_DIR: '' } });
+    expect(config.embeddingCache?.shared).toEqual({ enabled: true, directory: null, maxBytes: 134217728, maxUnusedDays: 90 });
+  });
+
+  it('rejects relative directory, maxBytes below 64 MiB and maxUnusedDays below 1', async () => {
+    for (const shared of [{ directory: 'relative/dir' }, { maxBytes: 67108863 }, { maxUnusedDays: 0 }, { enabled: 'true' }]) {
+      const root = await write({ embeddingCache: { shared } });
+      await expect(loadConfig({ projectRoot: root, env: {} })).rejects.toThrow(/embeddingCache\.shared/);
+      await rm(root, { recursive: true, force: true });
+      tempDir = undefined;
+    }
+    tempDir = await mkdtemp(path.join(os.tmpdir(), 'nexus-config-'));
+    await expect(loadConfig({ projectRoot: tempDir, env: { NEXUS_SHARED_EMBEDDING_CACHE_DIR: 'rel' } })).rejects.toThrow(/NEXUS_SHARED_EMBEDDING_CACHE_DIR/);
+    await expect(loadConfig({ projectRoot: tempDir, env: { NEXUS_SHARED_EMBEDDING_CACHE_MAX_BYTES: '1024' } })).rejects.toThrow(/NEXUS_SHARED_EMBEDDING_CACHE_MAX_BYTES/);
+  });
+});

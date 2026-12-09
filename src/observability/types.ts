@@ -1,8 +1,19 @@
 import type { BackpressureState } from '../indexer/event-queue.js';
 
-export type EmbeddingCacheOutcome = 'l1_hit' | 'l2_hit' | 'miss';
+export type EmbeddingCacheOutcome = 'l1_hit' | 'l2_hit' | 'shared_hit' | 'miss';
 
-export interface MetricsHooks {
+/** Nexus #300: shared embedding cache tier state kinds and bounded event kinds (no path, repository or key labels). */
+export const SHARED_EMBEDDING_STATE_KINDS = ['disabled', 'inactive', 'active', 'degraded'] as const;
+export type SharedEmbeddingStateKind = (typeof SHARED_EMBEDDING_STATE_KINDS)[number];
+export type SharedEmbeddingEventKind =
+  | 'rejected' | 'published' | 'publish_skipped' | 'publish_conflict' | 'gc_deleted' | 'bytes_read' | 'bytes_published';
+
+export interface SharedEmbeddingHooks {
+  onSharedEmbeddingCache?(event: { readonly kind: SharedEmbeddingEventKind; readonly count: number }): void;
+  onSharedEmbeddingState?(state: SharedEmbeddingStateKind): void;
+}
+
+export interface MetricsHooks extends SharedEmbeddingHooks {
   onEmbeddingCacheLookup?(outcome: EmbeddingCacheOutcome, count: number): void;
   onQueueSnapshot(size: number, state: BackpressureState, droppedTotal: number, source?: string): void;
 

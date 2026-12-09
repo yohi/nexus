@@ -69,6 +69,19 @@ export async function generateFixture(root: string, profile: Profile, context?: 
     async () => await generateFixtureContents(root, profile, context));
 }
 
+/**
+ * Nexus #300 investigation: writes the profile fixture with the given recipe indices in their `modified` variant.
+ * An empty set produces the same manifest digest as `generateFixture`.
+ */
+export async function generateFixtureVariant(root: string, profile: Profile,
+  modifiedIndices: ReadonlySet<number>): Promise<FixtureManifest> {
+  const files: FixtureFile[] = [];
+  for (let index = 0; index < profiles[profile].files; index += 1) {
+    files.push(await writeRecipe(root, profile, index, modifiedIndices.has(index) ? { variant: 'modified' } : {}));
+  }
+  return buildManifest(profile, files);
+}
+
 export async function applyIncrement(root: string, manifest: FixtureManifest) {
   const first = manifest.files[0];
   const last = manifest.files.at(-1);

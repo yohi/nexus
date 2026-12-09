@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { executeIndexStatus } from '../../../../src/server/tools/index-status.js';
+import type { IIndexPipeline } from '../../../../src/types/index.js';
 import { PluginRegistry } from '../../../../src/plugins/registry.js';
 import { TypeScriptLanguagePlugin } from '../../../../src/plugins/languages/typescript.js';
 import { TestEmbeddingProvider } from '../../../unit/plugins/embeddings/test-embedding-provider.js';
@@ -87,5 +88,19 @@ describe('executeIndexStatus', () => {
       status: 'reindex_required',
       reindexRequired: true,
     });
+  });
+
+  it('exposes the shared embedding cache state and reason only when the runtime supplies them (#300)', async () => {
+    const metadataStore = new InMemoryMetadataStore();
+    const vectorStore = new InMemoryVectorStore({ dimensions: 64 });
+    const registry = new PluginRegistry();
+    await metadataStore.initialize();
+    await vectorStore.initialize();
+    const pipeline = { getProgress: () => ({ status: 'idle' as const, processedFiles: 0, totalFiles: 0 }) } as unknown as IIndexPipeline;
+    const without = await executeIndexStatus(metadataStore, vectorStore, registry, pipeline);
+    expect(without).not.toHaveProperty('sharedEmbeddingCache');
+    const status = await executeIndexStatus(metadataStore, vectorStore, registry, pipeline,
+      () => ({ state: 'degraded', reason: 'corrupt' }));
+    expect(status.sharedEmbeddingCache).toEqual({ state: 'degraded', reason: 'corrupt' });
   });
 });

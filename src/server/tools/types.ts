@@ -1,3 +1,4 @@
+import type { SharedEmbeddingStatus } from '../runtime/shared-embedding.js';
 import type { MetricsHooks } from '../../observability/types.js';
 import type { EventQueue } from '../../indexer/event-queue.js';
 import type { LspNavigationService } from '../../lsp/navigation-service.js';
@@ -35,6 +36,8 @@ export interface NexusServerOptions {
   symbolRetrievalService?: SymbolRetrievalService;
   /** Internal assembly seam: runtime-local LSP navigation (absent => unavailable/LSP_NOT_CONFIGURED). */
   lspNavigationService?: LspNavigationService;
+  /** Nexus #300: shared embedding cache state for `index_status` (state enum and reason only). */
+  sharedEmbeddingStatus?: () => SharedEmbeddingStatus;
 }
 
 export interface NexusToolCallResult {

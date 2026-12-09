@@ -1,0 +1,582 @@
+{
+  "measuredAt": "2026-12-09T06:33:13.232Z",
+  "heapUsedBytes": 764324632,
+  "reports": [
+    {
+      "profile": "smoke",
+      "durationMs": 59.68043800000032,
+      "overlaps": [
+        {
+          "profile": "smoke",
+          "level": "same_commit",
+          "sourceKeys": 163,
+          "targetKeys": 163,
+          "sharedKeys": 163,
+          "overlap": 1,
+          "expectedUnsharedKeys": 0,
+          "unionKeys": 163
+        },
+        {
+          "profile": "smoke",
+          "level": "increment_1m1a1d",
+          "sourceKeys": 163,
+          "targetKeys": 164,
+          "sharedKeys": 147,
+          "overlap": 0.8963414634146342,
+          "expectedUnsharedKeys": 17,
+          "unionKeys": 180
+        },
+        {
+          "profile": "smoke",
+          "level": "modified_10pct",
+          "sourceKeys": 163,
+          "targetKeys": 163,
+          "sharedKeys": 147,
+          "overlap": 0.901840490797546,
+          "expectedUnsharedKeys": 16,
+          "unionKeys": 179
+        },
+        {
+          "profile": "smoke",
+          "level": "modified_30pct",
+          "sourceKeys": 163,
+          "targetKeys": 163,
+          "sharedKeys": 115,
+          "overlap": 0.7055214723926381,
+          "expectedUnsharedKeys": 48,
+          "unionKeys": 211
+        }
+      ],
+      "cumulative": [
+        {
+          "profile": "smoke",
+          "level": "same_commit",
+          "worktrees": 2,
+          "independentKeys": 326,
+          "sharedUnionKeys": 163,
+          "cumulativeReduction": 0.5
+        },
+        {
+          "profile": "smoke",
+          "level": "same_commit",
+          "worktrees": 3,
+          "independentKeys": 489,
+          "sharedUnionKeys": 163,
+          "cumulativeReduction": 0.6666666666666667
+        },
+        {
+          "profile": "smoke",
+          "level": "same_commit",
+          "worktrees": 4,
+          "independentKeys": 652,
+          "sharedUnionKeys": 163,
+          "cumulativeReduction": 0.75
+        },
+        {
+          "profile": "smoke",
+          "level": "same_commit",
+          "worktrees": 5,
+          "independentKeys": 815,
+          "sharedUnionKeys": 163,
+          "cumulativeReduction": 0.8
+        },
+        {
+          "profile": "smoke",
+          "level": "modified_10pct",
+          "worktrees": 2,
+          "independentKeys": 326,
+          "sharedUnionKeys": 179,
+          "cumulativeReduction": 0.45092024539877296
+        },
+        {
+          "profile": "smoke",
+          "level": "modified_10pct",
+          "worktrees": 3,
+          "independentKeys": 489,
+          "sharedUnionKeys": 195,
+          "cumulativeReduction": 0.6012269938650308
+        },
+        {
+          "profile": "smoke",
+          "level": "modified_10pct",
+          "worktrees": 4,
+          "independentKeys": 652,
+          "sharedUnionKeys": 211,
+          "cumulativeReduction": 0.6763803680981595
+        },
+        {
+          "profile": "smoke",
+          "level": "modified_10pct",
+          "worktrees": 5,
+          "independentKeys": 815,
+          "sharedUnionKeys": 227,
+          "cumulativeReduction": 0.7214723926380369
+        },
+        {
+          "profile": "smoke",
+          "level": "modified_30pct",
+          "worktrees": 2,
+          "independentKeys": 326,
+          "sharedUnionKeys": 211,
+          "cumulativeReduction": 0.352760736196319
+        },
+        {
+          "profile": "smoke",
+          "level": "modified_30pct",
+          "worktrees": 3,
+          "independentKeys": 489,
+          "sharedUnionKeys": 259,
+          "cumulativeReduction": 0.4703476482617587
+        },
+        {
+          "profile": "smoke",
+          "level": "modified_30pct",
+          "worktrees": 4,
+          "independentKeys": 652,
+          "sharedUnionKeys": 307,
+          "cumulativeReduction": 0.5291411042944785
+        },
+        {
+          "profile": "smoke",
+          "level": "modified_30pct",
+          "worktrees": 5,
+          "independentKeys": 815,
+          "sharedUnionKeys": 323,
+          "cumulativeReduction": 0.6036809815950921
+        }
+      ]
+    },
+    {
+      "profile": "small",
+      "durationMs": 287.4541870000003,
+      "overlaps": [
+        {
+          "profile": "small",
+          "level": "same_commit",
+          "sourceKeys": 1807,
+          "targetKeys": 1807,
+          "sharedKeys": 1807,
+          "overlap": 1,
+          "expectedUnsharedKeys": 0,
+          "unionKeys": 1807
+        },
+        {
+          "profile": "small",
+          "level": "increment_1m1a1d",
+          "sourceKeys": 1807,
+          "targetKeys": 1808,
+          "sharedKeys": 1771,
+          "overlap": 0.9795353982300885,
+          "expectedUnsharedKeys": 37,
+          "unionKeys": 1844
+        },
+        {
+          "profile": "small",
+          "level": "modified_10pct",
+          "sourceKeys": 1807,
+          "targetKeys": 1807,
+          "sharedKeys": 1627,
+          "overlap": 0.9003873824017709,
+          "expectedUnsharedKeys": 180,
+          "unionKeys": 1987
+        },
+        {
+          "profile": "small",
+          "level": "modified_30pct",
+          "sourceKeys": 1807,
+          "targetKeys": 1807,
+          "sharedKeys": 1267,
+          "overlap": 0.7011621472053127,
+          "expectedUnsharedKeys": 540,
+          "unionKeys": 2347
+        }
+      ],
+      "cumulative": [
+        {
+          "profile": "small",
+          "level": "same_commit",
+          "worktrees": 2,
+          "independentKeys": 3614,
+          "sharedUnionKeys": 1807,
+          "cumulativeReduction": 0.5
+        },
+        {
+          "profile": "small",
+          "level": "same_commit",
+          "worktrees": 3,
+          "independentKeys": 5421,
+          "sharedUnionKeys": 1807,
+          "cumulativeReduction": 0.6666666666666667
+        },
+        {
+          "profile": "small",
+          "level": "same_commit",
+          "worktrees": 4,
+          "independentKeys": 7228,
+          "sharedUnionKeys": 1807,
+          "cumulativeReduction": 0.75
+        },
+        {
+          "profile": "small",
+          "level": "same_commit",
+          "worktrees": 5,
+          "independentKeys": 9035,
+          "sharedUnionKeys": 1807,
+          "cumulativeReduction": 0.8
+        },
+        {
+          "profile": "small",
+          "level": "modified_10pct",
+          "worktrees": 2,
+          "independentKeys": 3614,
+          "sharedUnionKeys": 1987,
+          "cumulativeReduction": 0.4501936912008855
+        },
+        {
+          "profile": "small",
+          "level": "modified_10pct",
+          "worktrees": 3,
+          "independentKeys": 5421,
+          "sharedUnionKeys": 2167,
+          "cumulativeReduction": 0.6002582549345139
+        },
+        {
+          "profile": "small",
+          "level": "modified_10pct",
+          "worktrees": 4,
+          "independentKeys": 7228,
+          "sharedUnionKeys": 2347,
+          "cumulativeReduction": 0.6752905368013282
+        },
+        {
+          "profile": "small",
+          "level": "modified_10pct",
+          "worktrees": 5,
+          "independentKeys": 9035,
+          "sharedUnionKeys": 2527,
+          "cumulativeReduction": 0.7203099059214166
+        },
+        {
+          "profile": "small",
+          "level": "modified_30pct",
+          "worktrees": 2,
+          "independentKeys": 3614,
+          "sharedUnionKeys": 2347,
+          "cumulativeReduction": 0.35058107360265633
+        },
+        {
+          "profile": "small",
+          "level": "modified_30pct",
+          "worktrees": 3,
+          "independentKeys": 5421,
+          "sharedUnionKeys": 2887,
+          "cumulativeReduction": 0.46744143147020845
+        },
+        {
+          "profile": "small",
+          "level": "modified_30pct",
+          "worktrees": 4,
+          "independentKeys": 7228,
+          "sharedUnionKeys": 3427,
+          "cumulativeReduction": 0.5258716104039844
+        },
+        {
+          "profile": "small",
+          "level": "modified_30pct",
+          "worktrees": 5,
+          "independentKeys": 9035,
+          "sharedUnionKeys": 3607,
+          "cumulativeReduction": 0.6007747648035417
+        }
+      ]
+    },
+    {
+      "profile": "medium",
+      "durationMs": 1185.8903249999998,
+      "overlaps": [
+        {
+          "profile": "medium",
+          "level": "same_commit",
+          "sourceKeys": 18052,
+          "targetKeys": 18052,
+          "sharedKeys": 18052,
+          "overlap": 1,
+          "expectedUnsharedKeys": 0,
+          "unionKeys": 18052
+        },
+        {
+          "profile": "medium",
+          "level": "increment_1m1a1d",
+          "sourceKeys": 18052,
+          "targetKeys": 18053,
+          "sharedKeys": 18016,
+          "overlap": 0.9979504791447404,
+          "expectedUnsharedKeys": 37,
+          "unionKeys": 18089
+        },
+        {
+          "profile": "medium",
+          "level": "modified_10pct",
+          "sourceKeys": 18052,
+          "targetKeys": 18052,
+          "sharedKeys": 16252,
+          "overlap": 0.9002880567250167,
+          "expectedUnsharedKeys": 1800,
+          "unionKeys": 19852
+        },
+        {
+          "profile": "medium",
+          "level": "modified_30pct",
+          "sourceKeys": 18052,
+          "targetKeys": 18052,
+          "sharedKeys": 12652,
+          "overlap": 0.7008641701750499,
+          "expectedUnsharedKeys": 5400,
+          "unionKeys": 23452
+        }
+      ],
+      "cumulative": [
+        {
+          "profile": "medium",
+          "level": "same_commit",
+          "worktrees": 2,
+          "independentKeys": 36104,
+          "sharedUnionKeys": 18052,
+          "cumulativeReduction": 0.5
+        },
+        {
+          "profile": "medium",
+          "level": "same_commit",
+          "worktrees": 3,
+          "independentKeys": 54156,
+          "sharedUnionKeys": 18052,
+          "cumulativeReduction": 0.6666666666666667
+        },
+        {
+          "profile": "medium",
+          "level": "same_commit",
+          "worktrees": 4,
+          "independentKeys": 72208,
+          "sharedUnionKeys": 18052,
+          "cumulativeReduction": 0.75
+        },
+        {
+          "profile": "medium",
+          "level": "same_commit",
+          "worktrees": 5,
+          "independentKeys": 90260,
+          "sharedUnionKeys": 18052,
+          "cumulativeReduction": 0.8
+        },
+        {
+          "profile": "medium",
+          "level": "modified_10pct",
+          "worktrees": 2,
+          "independentKeys": 36104,
+          "sharedUnionKeys": 19852,
+          "cumulativeReduction": 0.45014402836250833
+        },
+        {
+          "profile": "medium",
+          "level": "modified_10pct",
+          "worktrees": 3,
+          "independentKeys": 54156,
+          "sharedUnionKeys": 21652,
+          "cumulativeReduction": 0.6001920378166777
+        },
+        {
+          "profile": "medium",
+          "level": "modified_10pct",
+          "worktrees": 4,
+          "independentKeys": 72208,
+          "sharedUnionKeys": 23452,
+          "cumulativeReduction": 0.6752160425437624
+        },
+        {
+          "profile": "medium",
+          "level": "modified_10pct",
+          "worktrees": 5,
+          "independentKeys": 90260,
+          "sharedUnionKeys": 25252,
+          "cumulativeReduction": 0.7202304453800132
+        },
+        {
+          "profile": "medium",
+          "level": "modified_30pct",
+          "worktrees": 2,
+          "independentKeys": 36104,
+          "sharedUnionKeys": 23452,
+          "cumulativeReduction": 0.3504320850875249
+        },
+        {
+          "profile": "medium",
+          "level": "modified_30pct",
+          "worktrees": 3,
+          "independentKeys": 54156,
+          "sharedUnionKeys": 28852,
+          "cumulativeReduction": 0.46724278011669995
+        },
+        {
+          "profile": "medium",
+          "level": "modified_30pct",
+          "worktrees": 4,
+          "independentKeys": 72208,
+          "sharedUnionKeys": 34252,
+          "cumulativeReduction": 0.5256481276312874
+        },
+        {
+          "profile": "medium",
+          "level": "modified_30pct",
+          "worktrees": 5,
+          "independentKeys": 90260,
+          "sharedUnionKeys": 36052,
+          "cumulativeReduction": 0.6005761134500333
+        }
+      ]
+    },
+    {
+      "profile": "large",
+      "durationMs": 13041.544407,
+      "overlaps": [
+        {
+          "profile": "large",
+          "level": "same_commit",
+          "sourceKeys": 180502,
+          "targetKeys": 180502,
+          "sharedKeys": 180502,
+          "overlap": 1,
+          "expectedUnsharedKeys": 0,
+          "unionKeys": 180502
+        },
+        {
+          "profile": "large",
+          "level": "increment_1m1a1d",
+          "sourceKeys": 180502,
+          "targetKeys": 180503,
+          "sharedKeys": 180466,
+          "overlap": 0.9997950172573309,
+          "expectedUnsharedKeys": 37,
+          "unionKeys": 180539
+        },
+        {
+          "profile": "large",
+          "level": "modified_10pct",
+          "sourceKeys": 180502,
+          "targetKeys": 180502,
+          "sharedKeys": 162502,
+          "overlap": 0.9002781132619029,
+          "expectedUnsharedKeys": 18000,
+          "unionKeys": 198502
+        },
+        {
+          "profile": "large",
+          "level": "modified_30pct",
+          "sourceKeys": 180502,
+          "targetKeys": 180502,
+          "sharedKeys": 126502,
+          "overlap": 0.7008343397857087,
+          "expectedUnsharedKeys": 54000,
+          "unionKeys": 234502
+        }
+      ],
+      "cumulative": [
+        {
+          "profile": "large",
+          "level": "same_commit",
+          "worktrees": 2,
+          "independentKeys": 361004,
+          "sharedUnionKeys": 180502,
+          "cumulativeReduction": 0.5
+        },
+        {
+          "profile": "large",
+          "level": "same_commit",
+          "worktrees": 3,
+          "independentKeys": 541506,
+          "sharedUnionKeys": 180502,
+          "cumulativeReduction": 0.6666666666666667
+        },
+        {
+          "profile": "large",
+          "level": "same_commit",
+          "worktrees": 4,
+          "independentKeys": 722008,
+          "sharedUnionKeys": 180502,
+          "cumulativeReduction": 0.75
+        },
+        {
+          "profile": "large",
+          "level": "same_commit",
+          "worktrees": 5,
+          "independentKeys": 902510,
+          "sharedUnionKeys": 180502,
+          "cumulativeReduction": 0.8
+        },
+        {
+          "profile": "large",
+          "level": "modified_10pct",
+          "worktrees": 2,
+          "independentKeys": 361004,
+          "sharedUnionKeys": 198502,
+          "cumulativeReduction": 0.45013905663095144
+        },
+        {
+          "profile": "large",
+          "level": "modified_10pct",
+          "worktrees": 3,
+          "independentKeys": 541506,
+          "sharedUnionKeys": 216502,
+          "cumulativeReduction": 0.6001854088412686
+        },
+        {
+          "profile": "large",
+          "level": "modified_10pct",
+          "worktrees": 4,
+          "independentKeys": 722008,
+          "sharedUnionKeys": 234502,
+          "cumulativeReduction": 0.6752085849464271
+        },
+        {
+          "profile": "large",
+          "level": "modified_10pct",
+          "worktrees": 5,
+          "independentKeys": 902510,
+          "sharedUnionKeys": 252502,
+          "cumulativeReduction": 0.7202224906095223
+        },
+        {
+          "profile": "large",
+          "level": "modified_30pct",
+          "worktrees": 2,
+          "independentKeys": 361004,
+          "sharedUnionKeys": 234502,
+          "cumulativeReduction": 0.3504171698928543
+        },
+        {
+          "profile": "large",
+          "level": "modified_30pct",
+          "worktrees": 3,
+          "independentKeys": 541506,
+          "sharedUnionKeys": 288502,
+          "cumulativeReduction": 0.4672228931904725
+        },
+        {
+          "profile": "large",
+          "level": "modified_30pct",
+          "worktrees": 4,
+          "independentKeys": 722008,
+          "sharedUnionKeys": 342502,
+          "cumulativeReduction": 0.5256257548392815
+        },
+        {
+          "profile": "large",
+          "level": "modified_30pct",
+          "worktrees": 5,
+          "independentKeys": 902510,
+          "sharedUnionKeys": 360502,
+          "cumulativeReduction": 0.6005562265238058
+        }
+      ]
+    }
+  ]
+}

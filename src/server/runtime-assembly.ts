@@ -28,6 +28,8 @@ import { setupPluginRegistry } from './runtime/plugins.js';
 import { createGrepEngine } from './runtime/grep-spawn.js';
 import { createRuntimeLogging } from './runtime/logging.js';
 import { EventProcessingManager } from './runtime/events.js';
+import { createRuntimeSharedEmbeddingTier, sharedEmbeddingStatusOf } from './runtime/shared-embedding.js';
+import type { SharedEmbeddingTier } from '../storage/shared-embedding/tier.js';
 import { runtimeStateRevision } from '../observability/runtime-observer.js';
 import { runRuntimeDiagnosticStage, withRuntimeDiagnosticContext, withoutRuntimeDiagnosticContext } from '../observability/diagnostic-stage-trace.js';
 import {
@@ -109,6 +111,7 @@ async function createRuntimeAssemblyCore(config: Config,
   let logging: ReturnType<typeof createRuntimeLogging> | undefined;
   let stopEvents: (() => Promise<void>) | undefined;
   let lspManager: RuntimeLocalLspManager | undefined;
+  let sharedEmbeddingTier: SharedEmbeddingTier | undefined;
   try {
     assertWriterLeaseHeld();
     const { metadataStore, vectorStore } = await StorageManager.initializeStores(config);
@@ -127,6 +130,9 @@ async function createRuntimeAssemblyCore(config: Config,
     const runtimeLogging = createRuntimeLogging(config.storage.rootDir);
     logging = runtimeLogging;
     const { onLog } = runtimeLogging;
+    const sharedTier = await createRuntimeSharedEmbeddingTier(config, metricsCollector, onLog);
+    sharedEmbeddingTier = sharedTier;
+    assertWriterLeaseHeld();
     const semanticSearch = new SemanticSearch({
       vectorStore, embeddingProvider, observer: dependencies.observer,
       activeGenerationResolver: {
@@ -152,6 +158,7 @@ async function createRuntimeAssemblyCore(config: Config,
       observer: dependencies.observer,
       assertWriterLease: assertWriterLeaseHeld,
       isWriterLeaseHeld: () => writerLease.isHeld(),
+      sharedEmbeddingCache: sharedTier,
     });
     const ignorePaths = config.watcher.ignorePaths ?? [];
     const eventManager = new EventProcessingManager(config, projectRoot, ignorePaths, pipeline,
@@ -197,9 +204,11 @@ async function createRuntimeAssemblyCore(config: Config,
       contentStore, symbolRetrievalService, lspNavigationService, metricsCollectorRegistry: metricsCollector.registry,
       metricsPort: config.metricsPort, storageDir: config.storage.rootDir, projectName: config.projectName,
       metricsHooks: metricsCollector, aggregatorPort: config.aggregatorPort, packageMode: config.packageMode,
+      sharedEmbeddingStatus: () => sharedEmbeddingStatusOf(sharedTier),
       // The writer lease is released last, after every store and the project lock are closed.
       onClose: () => closePromise ??= closeResources([
-        stopLeaseMonitor, () => manager.close(), onClose, () => vectorStore.close(), () => metadataStore.close(),
+        stopLeaseMonitor, () => manager.close(), onClose, () => { sharedTier.close(); return Promise.resolve(); },
+        () => vectorStore.close(), () => metadataStore.close(),
         () => runtimeLogging.close(), () => projectLock.release(), () => writerLease.release(),
       ]),
       runReindex,
@@ -247,6 +256,7 @@ async function createRuntimeAssemblyCore(config: Config,
       ] : [
         () => lspManager?.close() ?? Promise.resolve(),
         () => stopEvents?.() ?? Promise.resolve(),
+        () => { sharedEmbeddingTier?.close(); return Promise.resolve(); },
         () => stores?.metadataStore.close() ?? Promise.resolve(),
         () => stores?.vectorStore.close() ?? Promise.resolve(),
         () => logging?.close() ?? Promise.resolve(),

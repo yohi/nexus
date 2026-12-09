@@ -49,6 +49,11 @@ const REMOTE_FS_TYPES = new Set([
   0x00c36400, // CEPH
 ]);
 
+/** True when `path` lives on a network/userspace filesystem (statfs f_type in REMOTE_FS_TYPES). */
+export function isRemoteFilesystem(path: string): boolean {
+  return REMOTE_FS_TYPES.has(statfsSync(path).type);
+}
+
 async function verifyPrivateDirectory(path: string, uid: number, canonicalPath = path): Promise<void> {
   const stat = await lstat(path);
   if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error(`coordination path ${path} is not a real directory`);
@@ -65,7 +70,7 @@ async function verifyCoordinationParent(path: string, uid: number): Promise<void
   if (await realpath(path) !== path) throw new Error(`coordination path ${path} is reached through an alias`);
 }
 
-function verifyTrustedAncestors(path: string, uid: number): void {
+export function verifyTrustedAncestors(path: string, uid: number): void {
   for (let current = path; ; current = dirname(current)) {
     const stat = lstatSync(current);
     const writableByOthers = (stat.mode & 0o022) !== 0;
@@ -232,8 +237,7 @@ export async function prepareCoordinationRoot(root: string, persistentTargets: r
     closeSync(parentFd);
   }
   const pinnedRoot = coordinationRootPath(canonicalRoot);
-  const fsType = statfsSync(pinnedRoot).type;
-  if (REMOTE_FS_TYPES.has(fsType)) throw new Error('coordination root is on a remote or userspace filesystem');
+  if (isRemoteFilesystem(pinnedRoot)) throw new Error('coordination root is on a remote or userspace filesystem');
   await ensurePrivateDirectory(join(pinnedRoot, RESOURCE_LOCK_DIR), uid, join(canonicalRoot, RESOURCE_LOCK_DIR));
   await ensurePrivateDirectory(join(pinnedRoot, WRITER_LOCK_DIR), uid, join(canonicalRoot, WRITER_LOCK_DIR));
   return canonicalRoot;

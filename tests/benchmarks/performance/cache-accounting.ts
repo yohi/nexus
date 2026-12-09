@@ -4,7 +4,8 @@ import type { RuntimeEvent } from '../../../src/observability/runtime-observer.j
 import { assertNever } from './assert-never.js';
 
 const count = z.number().int().nonnegative();
-const outcomeCounts = z.object({ l1_hit: count, l2_hit: count, miss: count }).strict().readonly();
+// `shared_hit` (#300) is additive: records written before it existed parse with 0.
+const outcomeCounts = z.object({ l1_hit: count, l2_hit: count, shared_hit: count.default(0), miss: count }).strict().readonly();
 export const cacheAccountingSchema = z.object({
   outcomes: outcomeCounts,
   outcomesByOrigin: z.object({ legacy: outcomeCounts, structured: outcomeCounts }).strict().readonly(),
@@ -73,7 +74,7 @@ export function cacheAccountingFailures(events: readonly RuntimeEvent[]): readon
 }
 
 export function summarizeCacheEvents(events: readonly RuntimeEvent[]): CacheAccounting {
-  const outcomes = { l1_hit: 0, l2_hit: 0, miss: 0 };
+  const outcomes = { l1_hit: 0, l2_hit: 0, shared_hit: 0, miss: 0 };
   const outcomesByOrigin = { legacy: { ...outcomes }, structured: { ...outcomes } };
   const providerInputsByOrigin = { legacy: 0, structured: 0 };
   const keys = { legacy: new Set<string>(), structured: new Set<string>() };
