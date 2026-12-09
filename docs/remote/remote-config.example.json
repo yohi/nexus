@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "workspace": {
+    "id": "markview",
+    "root": "__BASE__/clone",
+    "approvedCommit": "__APPROVED_COMMIT__",
+    "contentScope": "committed"
+  },
+  "runtimeConfigPath": "__BASE__/config/nexus-runtime.json",
+  "storageRoot": "__BASE__/storage",
+  "listen": { "port": 9300 },
+  "externalHost": "nexus-host.example.ts.net",
+  "allowedOrigins": [],
+  "tokenFile": "__BASE__/secrets/tokens.json",
+  "limits": { "maxTopK": 20, "maxResults": 100 },
+  "forbiddenPathProbes": ["__BASE__/forbidden-probe"]
+}

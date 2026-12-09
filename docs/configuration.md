@@ -25,6 +25,7 @@ Empty strings are ignored. Numeric environment variables must be base-10 integer
 - [Storage, watcher, and indexing](configuration/storage-and-indexing.md)
 - [Embedding providers and performance](configuration/embedding.md)
 - [Runtime, metrics, package mode, and HTTP bridge](configuration/runtime.md)
+- [Managed Remote pilot (`nexus serve-remote`) config and token file](remote/eternal-integration-contract.md#remote-config)
 
 ## Example
 

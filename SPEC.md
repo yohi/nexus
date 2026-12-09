@@ -407,7 +407,7 @@ The Bridge does not create storage or write logs under it, and never deletes any
 - Deriving the coordination root from the OS account database home directory. Every test overrides the coordination root with a disposable directory, so the real `<account home>/.local/state/nexus-ownership-v1` is never used by tests.
 - Rejecting symlink substitution of the coordination root or its lock subdirectories. The tested coordination-root refusals are overlap with a storage target, group/other-accessible permissions and filesystem type.
 
-**Exclusions.** This contract provides no shared mutable storage across canonical roots. It also provides no cross-worktree cache reuse, Global Manager, multi-worktree runtime manager or remote routing. Those remain separate roadmap items.
+**Exclusions.** This contract provides no shared mutable storage across canonical roots. It also provides no cross-worktree cache reuse, Global Manager, multi-worktree runtime manager or remote routing. Those remain separate roadmap items. The Managed Remote pilot ([§15](#15-managed-remote-pilot)) is a separate single-workspace process with its own dedicated storage; it does not change this contract.
 
 ## 11. Package Mode <a name="10-package-mode"></a>
 
@@ -445,3 +445,16 @@ Secrets and credentials are configuration inputs and must not be written into re
 Data-layer source of truth for retrieval — source files as the only authoritative content — is defined in [§6 Retrieval Architecture Boundaries and Source of Truth](#6-retrieval-architecture-boundaries-and-source-of-truth). This section governs document authority only.
 
 When prose conflicts with implementation-backed protocol schemas or tests, fix the prose; do not preserve duplicate normative contracts in multiple documents.
+
+## 15. Managed Remote (pilot)
+
+`nexus serve-remote --config <path>` (#389) serves one workspace at one Owner-approved commit to clients on a private network. It is a separate command; local modes keep their behaviour. The deployment contract is [docs/remote/eternal-integration-contract.md](docs/remote/eternal-integration-contract.md).
+
+- **Binding and transport.** Loopback bind only (`127.0.0.1`), intended to sit behind `tailscale serve`. Requests must use the configured `externalHost`; `Origin` is accepted only from `allowedOrigins`. MCP route: `POST /w/<workspaceId>/mcp`; unknown and unauthorised workspace ids get the same `404`.
+- **Authentication.** Static Bearer tokens from a token file (sha256 hashes, loaded once at startup, final path component must not be a symlink). Authentication is an asynchronous seam so a later verifier can replace it.
+- **Authorisation.** A fixed read-only allowlist (`semantic_search`, `grep_search`, `hybrid_search`, `get_context`, `get_file_outline`, `get_symbol_source`, `get_symbol_context`, `index_status`), narrowed per token. `reindex` and LSP navigation are never registered for remote principals.
+- **Committed content boundary.** `contentScope` is `committed` only. The approved tree from `git ls-tree` at `approvedCommit` is the eligibility source; every served file is re-verified against its blob id; every returned text (chunks, snippets, grep lines, symbol source) must be contained in the verified bytes; a startup consistency check compares every indexed file with the approved tree. Mismatches and filesystem events latch readiness (`SOURCE_MISMATCH`, `INDEX_MISMATCH`, `SOURCE_CHANGED`) until restart, and in-flight results are discarded after a latch.
+- **Effective configuration.** After `loadConfig`, storage is forced to `<storageRoot>/runtime`, LSP and the shared embedding cache are disabled, limits come from the remote config, and ignored or denied paths are excluded from indexing. The final configuration is checked again before the runtime starts. `storageRoot/remote-binding.json` binds storage to the workspace id and approved commit; nothing is deleted automatically.
+- **Process isolation checks.** Refuses `NEXUS_*` variables, UID 0, a clone writable by the service user and readable `forbiddenPathProbes`. These checks do not prove isolation; isolation is the deployment's responsibility.
+- **Responses and logs.** Paths are workspace-relative, fields are projected, errors use only `REMOTE_*` codes, and responses above `maxResponseBytes` are refused. stdout, stderr and `indexer.log*` are redacted. No metrics HTTP server or aggregator registration in remote mode.
+- **Storage ownership.** The remote runtime is an ordinary #297 writer on its dedicated storage ([§10.1](#101-git-worktree-isolation-and-storage-ownership)); a local writer on the same storage is refused.

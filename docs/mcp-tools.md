@@ -334,3 +334,15 @@ reported explicitly rather than being treated as a skipped structured tool.
 ## HTTP Bridge
 
 `nexus http-bridge` adapts stdio-only MCP clients to a Nexus Streamable HTTP endpoint. Without an explicit URL it discovers or starts the project-scoped loopback server. Transport and managed-server safety invariants are defined in [SPEC.md](../SPEC.md).
+
+## Remote Pilot Exposure
+
+`nexus serve-remote` (see [SPEC.md §15](../SPEC.md#15-managed-remote-pilot)) exposes only a read-only subset of the tools above: `semantic_search`, `grep_search`, `hybrid_search`, `get_context`, `get_file_outline`, `get_symbol_source`, `get_symbol_context` and `index_status`, further narrowed by each token's `tools`. `reindex` and the LSP navigation tools are not registered for remote clients.
+
+Remote responses differ from local ones:
+
+- Paths are workspace-relative, and only files in the approved commit's tree that pass the denied-path rules (`.git`, `.nexus`, `.nexus.json`, `.env*`; symlinks and non-regular files are not in the eligible tree) are returned.
+- Result items keep only documented fields; `index_status` returns a projection without file names, error messages or plugin internals.
+- Errors use only `REMOTE_INVALID_ARGUMENT`, `REMOTE_NOT_FOUND`, `REMOTE_UNAVAILABLE` and `REMOTE_INTERNAL`, with generic messages.
+
+Local `nexus serve`, stdio and the HTTP bridge keep the full twelve-tool surface and `NEXUS_*` error codes.
