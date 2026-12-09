@@ -20,6 +20,14 @@ export interface RuntimeAssemblyDependencies {
   readonly writerLeaseCheckIntervalMs?: number;
   /** Internal: hook after a canonical source read (tests only). */
   readonly afterCanonicalSourceRead?: (filePath: string) => void | Promise<void>;
+  /** Nexus #389 remote mode: 'disabled' starts no metrics HTTP server, port file or aggregator registration. */
+  readonly metricsHttp?: 'enabled' | 'disabled';
+  /** Nexus #389 remote mode: applied to every runtime log message before it is written to indexer.log. */
+  readonly logRedactor?: (text: string) => string;
+  /** Nexus #389 remote mode: called synchronously for every watcher-originated event, before enqueueing. */
+  readonly onSourceEvent?: (event: { readonly type: string; readonly filePath: string }) => void;
+  /** Nexus #389 remote mode: 'fatal' makes any watcher start failure (including EMFILE/ENOSPC) reject initialize(). */
+  readonly watcherStartFailure?: 'warn' | 'fatal';
 }
 export interface RuntimeDiagnostics {
   readonly metadataDbPath: string;

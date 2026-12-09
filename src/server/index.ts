@@ -28,6 +28,10 @@ export interface NexusRuntimeOptions extends NexusServerOptions {
   storageDir?: string;
   projectName?: string;
   aggregatorPort?: number;
+  /** Nexus #389 remote mode: 'disabled' skips the metrics HTTP server, dashboard endpoint, port file and registration. */
+  metricsHttp?: 'enabled' | 'disabled';
+  /** Nexus #389 remote mode: 'fatal' rethrows every watcher start failure, including EMFILE/ENOSPC. */
+  watcherStartFailure?: 'warn' | 'fatal';
 }
 
 export interface NexusRuntime {
@@ -156,7 +160,7 @@ export const buildNexusRuntime = (
             error !== null && typeof error === "object" && "code" in error
               ? (error as Record<string, unknown>).code
               : undefined;
-          const isNonFatal = code === "EMFILE" || code === "ENOSPC";
+          const isNonFatal = options.watcherStartFailure !== 'fatal' && (code === "EMFILE" || code === "ENOSPC");
 
           if (isNonFatal) {
             console.error(
@@ -169,35 +173,39 @@ export const buildNexusRuntime = (
         }));
         if (isShuttingDown) return;
 
-        // Use port 0 for auto-assignment, unless explicitly overridden.
-        const preferredPort = options.metricsPort ?? 0;
-        const dashboardStatusEndpoint = createDashboardStatusEndpoint(() =>
-          buildDashboardIndexStatusSnapshot(
-            options.metadataStore,
-            options.vectorStore,
-            options.pluginRegistry,
-            options.pipeline,
-          ),
-        );
-        metricsServer = options.metricsCollectorRegistry
-          ? new MetricsHttpServer(options.metricsCollectorRegistry, dashboardStatusEndpoint)
-          : null;
-        if (metricsServer) {
-          await withoutRuntimeDiagnosticContext(async () => await metricsServer?.start(preferredPort).catch((err) => {
-            console.warn("[Nexus] Failed to start metrics HTTP server:", err);
-          }));
-          if (isShuttingDown) return;
-          const resolvedPort = metricsServer.getPort();
-          await syncMetricsPortFile(options.storageDir, resolvedPort);
-          if (isShuttingDown) return;
-          registrationClient = withoutRuntimeDiagnosticContext(() => options.packageMode
-            ? null
-            : createRegistrationClient(
-                options.aggregatorPort ?? 9470,
-                resolvedPort,
-                options.projectRoot,
-                options.projectName,
-              ));
+        // Nexus #389: remote mode passes metricsHttp 'disabled' (no metrics server, dashboard endpoint, port file or
+        // aggregator registration). Local modes keep the automatic metrics port assignment.
+        if (options.metricsHttp !== 'disabled') {
+          // Use port 0 for auto-assignment, unless explicitly overridden.
+          const preferredPort = options.metricsPort ?? 0;
+          const dashboardStatusEndpoint = createDashboardStatusEndpoint(() =>
+            buildDashboardIndexStatusSnapshot(
+              options.metadataStore,
+              options.vectorStore,
+              options.pluginRegistry,
+              options.pipeline,
+            ),
+          );
+          metricsServer = options.metricsCollectorRegistry
+            ? new MetricsHttpServer(options.metricsCollectorRegistry, dashboardStatusEndpoint)
+            : null;
+          if (metricsServer) {
+            await withoutRuntimeDiagnosticContext(async () => await metricsServer?.start(preferredPort).catch((err) => {
+              console.warn("[Nexus] Failed to start metrics HTTP server:", err);
+            }));
+            if (isShuttingDown) return;
+            const resolvedPort = metricsServer.getPort();
+            await syncMetricsPortFile(options.storageDir, resolvedPort);
+            if (isShuttingDown) return;
+            registrationClient = withoutRuntimeDiagnosticContext(() => options.packageMode
+              ? null
+              : createRegistrationClient(
+                  options.aggregatorPort ?? 9470,
+                  resolvedPort,
+                  options.projectRoot,
+                  options.projectName,
+                ));
+          }
         }
       } catch (error) {
         await options.pipeline.stop().catch((stopError: unknown) => {

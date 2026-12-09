@@ -201,6 +201,8 @@ export interface FileWatcherOptions {
   projectRoot: string;
   ignorePaths?: string[];
   onFullScanRequired?: () => Promise<void>;
+  /** Nexus #389: synchronous tripwire for every watcher-originated event, called before ignore filtering and enqueueing. */
+  onSourceEvent?: (event: { readonly type: string; readonly filePath: string }) => void;
 }
 
 export interface IFileWatcher {
