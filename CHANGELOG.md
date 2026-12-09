@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.12.0](https://github.com/yohi/nexus/compare/v2.11.1...v2.12.0) (2026-12-09)
+
+
+### Features
+
+* **config:** 共有Embedding Cacheのopt-in設定を追加 ([37c34b0](https://github.com/yohi/nexus/commit/37c34b03d4e0cfcbf4754a6c31e9d6ecd83d20c9)), closes [#300](https://github.com/yohi/nexus/issues/300)
+* **indexer:** 共有Embedding Tierをpipelineへ統合 ([6d7856d](https://github.com/yohi/nexus/commit/6d7856d0dcd80e2a75bb8e07ad19a88cb05773a9)), closes [#300](https://github.com/yohi/nexus/issues/300)
+* **server:** 共有Embedding Cacheをruntimeへ接続 ([bf3b27a](https://github.com/yohi/nexus/commit/bf3b27af462c95556e7a4af1943799d01d1b6850)), closes [#300](https://github.com/yohi/nexus/issues/300)
+* **storage:** 共有Cache Tierの縮退制御とMetricsを追加 ([06e112e](https://github.com/yohi/nexus/commit/06e112eb01e27b2eeb31a0c526d1ca5e656ae6f0)), closes [#300](https://github.com/yohi/nexus/issues/300)
+* **storage:** 共有CacheのGit Repository Scope解決を追加 ([cd1d596](https://github.com/yohi/nexus/commit/cd1d596335f3e324152af4cc1211be9d638882d0)), closes [#300](https://github.com/yohi/nexus/issues/300)
+* **storage:** 共有Cache配置の権限・重複検証を追加 ([b53b4f2](https://github.com/yohi/nexus/commit/b53b4f2923acd01e9137d202d9570eafd64ddb23)), closes [#300](https://github.com/yohi/nexus/issues/300)
+* **storage:** 共有Embedding StoreとFloat32 Codecを追加 ([dd2e5ca](https://github.com/yohi/nexus/commit/dd2e5ca014cbad0c6711ab8a295966b1cc5e15a3)), closes [#300](https://github.com/yohi/nexus/issues/300)
+* worktree間で共有するopt-inのImmutable Embedding Cacheを追加 ([a5481d9](https://github.com/yohi/nexus/commit/a5481d9ce3b7da81d315303627ace9dd5d88d688))
+
+
+### Bug Fixes
+
+* **config:** 共有Cache既定値を公開export集合から分離 ([4ddcab6](https://github.com/yohi/nexus/commit/4ddcab69bf1cc810dc50581b397ae837dd58642b)), closes [#300](https://github.com/yohi/nexus/issues/300)
+* 共有Embedding Cacheのレビュー指摘を是正 ([801df37](https://github.com/yohi/nexus/commit/801df374e024e4b555d3482ba4d51bc773afd3f7)), closes [#300](https://github.com/yohi/nexus/issues/300)
+* 共有Embedding Cacheの永続化順序とDB同一性検証を是正 ([cde9a75](https://github.com/yohi/nexus/commit/cde9a75503f0e15fae3d4c49181ff28faedcb5e7)), closes [#300](https://github.com/yohi/nexus/issues/300)
+
 ## [2.11.1](https://github.com/yohi/nexus/compare/v2.11.0...v2.11.1) (2026-12-02)
 
 
