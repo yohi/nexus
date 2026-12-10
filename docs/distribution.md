@@ -4,6 +4,24 @@ This document is the canonical human-facing guide for distributing Nexus as the 
 
 The current distribution path mirrors a released Nexus source snapshot from GitHub to a private Bitbucket Cloud repository and can update the internal plugin marketplace catalog.
 
+## GitHub release preparation
+
+The GitHub release is managed by Release Please (`.github/workflows/release.yml`).
+Normal releases follow Conventional Commits. For an intentional product-generation
+change without a breaking API change, use an explicit version override rather than
+inventing a `BREAKING CHANGE` footer.
+
+Prepare a pull request containing a commit with a `Release-As: <version>` footer
+in its commit message. Merge the preparation PR with the footer preserved in the
+commit history (for a squash merge, include it in the squash commit message).
+The push to `master` runs Release Please, which generates or updates the release PR.
+Verify its target version, package metadata, lockfile and changelog before merging
+that release PR. Do not merge a superseded release PR with the previous target version.
+
+Merging the generated release PR triggers the existing GitHub Release and GitHub
+Packages publication flow. The Bitbucket plugin mirror remains a separate manual
+deployment; a release does not authorize that deployment or an Eternal rollout.
+
 ## Distribution flow
 
 ```text
