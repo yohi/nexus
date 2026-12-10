@@ -64,7 +64,7 @@ const requireAbsolutePath = (value: unknown, key: string): string => {
 
 const isInside = (child: string, parent: string): boolean => {
   const relative = path.relative(parent, child);
-  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+  return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
 };
 
 /** Canonicalises the nearest existing ancestor of `target` and re-appends the missing tail. */
@@ -160,7 +160,8 @@ export async function loadRemoteConfig(configPath: string): Promise<RemoteConfig
   const storageRoot = requireAbsolutePath(top.storageRoot, 'storageRoot');
   const tokenFile = requireAbsolutePath(top.tokenFile, 'tokenFile');
 
-  if (isInside(await canonicalOf(path.dirname(runtimeConfigPath)), root)) {
+  const runtimeConfigCanonical = await canonicalOf(runtimeConfigPath);
+  if (isInside(runtimeConfigPath, root) || isInside(runtimeConfigCanonical, root)) {
     fail('Remote config runtimeConfigPath must be outside the workspace root');
   }
   if (isInside(await canonicalOf(path.dirname(tokenFile)), root)) {
