@@ -27,21 +27,37 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-const createHandler = async (maxResponseBytes = DEFAULT_REMOTE_LIMITS.maxResponseBytes) => {
+const createHandler = async (
+  maxResponseBytes = DEFAULT_REMOTE_LIMITS.maxResponseBytes,
+  limits = { topK: DEFAULT_REMOTE_LIMITS.maxTopK, maxResults: DEFAULT_REMOTE_LIMITS.maxResults },
+  onToolCall: (name: string, args: unknown) => void = () => undefined,
+) => {
   const boundary = await createSourceBoundary({ root, approvedTree: await loadApprovedTree(root, 'HEAD'), onMismatch: () => undefined });
-  const ok: ToolHandler = () => Promise.resolve(toolResult({ matches: [{ filePath: 'src/a.ts', lineNumber: 1, lineText: 'export const a = 1;\n', submatches: [] }] }));
-  const base = Object.fromEntries(REMOTE_TOOL_ALLOWLIST.map((name) => [name, ok])) as unknown as Record<ToolName, ToolHandler>;
+  const base = Object.fromEntries(REMOTE_TOOL_ALLOWLIST.map((name) => [
+    name,
+    (args: unknown) => {
+      onToolCall(name, args);
+      return Promise.resolve(name === 'grep_search'
+        ? toolResult({ matches: [{ filePath: 'src/a.ts', lineNumber: 1, lineText: 'export const a = 1;\n', submatches: [] }] })
+        : toolResult({ results: [] }));
+    },
+  ])) as unknown as Record<ToolName, ToolHandler>;
   const handlers = createRemoteToolHandlers({
     base,
     boundary,
-    limits: { ...DEFAULT_REMOTE_LIMITS, maxResponseBytes },
+    limits: {
+      ...DEFAULT_REMOTE_LIMITS,
+      maxResponseBytes,
+      maxTopK: limits.topK,
+      maxResults: limits.maxResults,
+    },
     sensitiveLiterals: [root, STORAGE, os.homedir()],
     isLatched: () => false,
     latch: () => undefined,
   });
   return createV2McpHandler({
     handlers: handlers as unknown as Record<ToolName, ToolHandler>,
-    limits: { topK: DEFAULT_REMOTE_LIMITS.maxTopK, maxResults: DEFAULT_REMOTE_LIMITS.maxResults },
+    limits,
     registration: {
       toolNames: [...REMOTE_TOOL_ALLOWLIST],
       resultMapper: (result) => result,
@@ -57,6 +73,44 @@ const codeIn = (body: Record<string, unknown>): unknown =>
   (body['result'] as { structuredContent?: Record<string, unknown> }).structuredContent?.['code'];
 
 describe('remote tools through the v2 adapter', () => {
+  it('passes configured limits for omitted search counts through the transport', async () => {
+    const received: Array<{ name: string; args: unknown }> = [];
+    const handler = await createHandler(
+      DEFAULT_REMOTE_LIMITS.maxResponseBytes,
+      { topK: 5, maxResults: 10 },
+      (name, args) => received.push({ name, args }),
+    );
+
+    await callTool(handler, 'semantic_search', { query: 'q' });
+    await callTool(handler, 'hybrid_search', { query: 'q' });
+    await callTool(handler, 'grep_search', { pattern: 'q' });
+
+    expect(received).toEqual([
+      { name: 'semantic_search', args: { query: 'q', topK: 5 } },
+      { name: 'hybrid_search', args: { query: 'q', topK: 5 } },
+      { name: 'grep_search', args: { pattern: 'q', maxResults: 10 } },
+    ]);
+  });
+
+  it('rejects explicit search counts above configured limits before invoking base handlers', async () => {
+    const received: string[] = [];
+    const handler = await createHandler(
+      DEFAULT_REMOTE_LIMITS.maxResponseBytes,
+      { topK: 5, maxResults: 10 },
+      (name) => received.push(name),
+    );
+
+    for (const [name, args] of [
+      ['semantic_search', { query: 'q', topK: 6 }],
+      ['hybrid_search', { query: 'q', topK: 6 }],
+      ['grep_search', { pattern: 'q', maxResults: 11 }],
+    ] as const) {
+      const text = JSON.stringify(await callTool(handler, name, args));
+      expect(text).toMatch(/validation|Invalid|invalid/);
+    }
+    expect(received).toEqual([]);
+  });
+
   it('REMOTE_NOT_FOUND survives the complete adapter', async () => {
     const body = await callTool(await createHandler(), 'get_context', { filePath: '.env' });
     expect(codeIn(body)).toBe('REMOTE_NOT_FOUND');

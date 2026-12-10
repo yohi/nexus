@@ -283,6 +283,51 @@ describe('index_status projection', () => {
 });
 
 describe('output scan and limits', () => {
+  it('applies lower configured limits when search count arguments are omitted', async () => {
+    base.semantic_search = ok({ results: [] });
+    base.hybrid_search = ok({ results: [] });
+    base.grep_search = ok({ matches: [] });
+    const handlers = await build({ maxTopK: 5, maxResults: 10 });
+
+    await handlers.semantic_search({ query: 'q' });
+    await handlers.hybrid_search({ query: 'q' });
+    await handlers.grep_search({ pattern: 'q' });
+
+    expect(base.semantic_search).toHaveBeenCalledWith({ query: 'q', topK: 5 }, expect.anything());
+    expect(base.hybrid_search).toHaveBeenCalledWith({ query: 'q', topK: 5 }, expect.anything());
+    expect(base.grep_search).toHaveBeenCalledWith({ pattern: 'q', maxResults: 10 }, expect.anything());
+  });
+
+  it('preserves explicit search counts under default remote limits', async () => {
+    base.semantic_search = ok({ results: [] });
+    base.hybrid_search = ok({ results: [] });
+    base.grep_search = ok({ matches: [] });
+    const handlers = await build();
+
+    await handlers.semantic_search({ query: 'q', topK: 7 });
+    await handlers.hybrid_search({ query: 'q', topK: 8 });
+    await handlers.grep_search({ pattern: 'q', maxResults: 9 });
+
+    expect(base.semantic_search).toHaveBeenCalledWith({ query: 'q', topK: 7 }, expect.anything());
+    expect(base.hybrid_search).toHaveBeenCalledWith({ query: 'q', topK: 8 }, expect.anything());
+    expect(base.grep_search).toHaveBeenCalledWith({ pattern: 'q', maxResults: 9 }, expect.anything());
+  });
+
+  it('uses existing search defaults when the remote limits are unchanged', async () => {
+    base.semantic_search = ok({ results: [] });
+    base.hybrid_search = ok({ results: [] });
+    base.grep_search = ok({ matches: [] });
+    const handlers = await build();
+
+    await handlers.semantic_search({ query: 'q' });
+    await handlers.hybrid_search({ query: 'q' });
+    await handlers.grep_search({ pattern: 'q' });
+
+    expect(base.semantic_search).toHaveBeenCalledWith({ query: 'q', topK: 20 }, expect.anything());
+    expect(base.hybrid_search).toHaveBeenCalledWith({ query: 'q', topK: 20 }, expect.anything());
+    expect(base.grep_search).toHaveBeenCalledWith({ pattern: 'q', maxResults: 100 }, expect.anything());
+  });
+
   it('sensitive literal → REMOTE_INTERNAL', async () => {
     base.get_file_outline = ok({ status: 'ok', filePath: 'src/b.ts', note: '/srv/nexus-storage/metadata.db' });
     expect(codeOf(await call('get_file_outline', { filePath: 'src/b.ts' }))).toBe('REMOTE_INTERNAL');

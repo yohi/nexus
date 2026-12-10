@@ -38,6 +38,8 @@ type Projection = Json | RemoteErrorCode;
 
 const PATH_TOOLS: ReadonlySet<RemoteToolName> = new Set(['get_context', 'get_file_outline']);
 const SOURCE_TEXT_KEYS: ReadonlySet<string> = new Set(['source', 'text', 'content']);
+const DEFAULT_SEARCH_TOP_K = 20;
+const DEFAULT_GREP_MAX_RESULTS = 100;
 
 /** Base error code → remote code (design §6.6). */
 const mapBaseError = (code: NexusErrorCode): RemoteErrorCode => {
@@ -318,6 +320,11 @@ export function createRemoteToolHandlers(opts: RemoteToolHandlerOptions): Record
   const handle = async (name: RemoteToolName, rawArgs: unknown, extra?: ToolHandlerExtras): Promise<NexusToolCallResult> => {
     if (opts.isLatched()) return remoteErrorResult('REMOTE_UNAVAILABLE');
     let args: Json = isRecord(rawArgs) ? rawArgs : {};
+    if ((name === 'semantic_search' || name === 'hybrid_search') && args.topK === undefined) {
+      args = { ...args, topK: Math.min(DEFAULT_SEARCH_TOP_K, limits.maxTopK) };
+    } else if (name === 'grep_search' && args.maxResults === undefined) {
+      args = { ...args, maxResults: Math.min(DEFAULT_GREP_MAX_RESULTS, limits.maxResults) };
+    }
     if (PATH_TOOLS.has(name)) {
       const key = typeof args.filePath === 'string' ? boundary.normalize(args.filePath) : null;
       if (key === null) return remoteErrorResult('REMOTE_NOT_FOUND');
