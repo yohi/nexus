@@ -31,6 +31,14 @@ const reasonOf = async (promise: Promise<unknown>): Promise<string | undefined> 
   return error instanceof ClonePreconditionError ? error.reason : undefined;
 };
 
+describe('git fixture', () => {
+  it('creates a repository using an absolute git executable from PATH', async () => {
+    const { root } = await createRepo({ 'src/a.ts': 'export const a = 1;\n' });
+    cleanup.push(root);
+    expect(git(root, 'rev-parse', '--is-inside-work-tree')).toBe('true');
+  });
+});
+
 describe('verifyClonePreconditions', () => {
   it('accepts a clean clone at the approved commit', async () => {
     const { root, head } = await repo();
