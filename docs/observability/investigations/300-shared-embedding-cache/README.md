@@ -5,7 +5,7 @@ These files are **investigation evidence**, not formal benchmark baselines. They
 formal baselines without matching revision, host, cache state and sample counts.
 
 - Design and Owner notes:
-  [2026-12-09-nexus-300-shared-embedding-cache-investigation-design.md](../../../superpowers/specs/2026-12-09-nexus-300-shared-embedding-cache-investigation-design.md)
+  [2026-12-09-nexus-300-shared-embedding-cache-investigation-design.md](https://github.com/yohi/nexus/blob/fc695323a1ad2e5dfe547d9dfeb1bd17f5d8a535/docs/superpowers/specs/2026-12-09-nexus-300-shared-embedding-cache-investigation-design.md)
 - Owner disposition: investigation COMPLETE, ACCEPTED_WITH_LIMITATIONS; implementation value ADOPT.
 - Revision: master `2b48e3e` plus the then-uncommitted benchmark-only harness under
   `tests/benchmarks/performance/investigation-300/` (`dirty: true` in M2 reports).

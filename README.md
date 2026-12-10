@@ -2,15 +2,17 @@
 
 [日本語](README.ja.md)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
+[![CI](https://github.com/yohi/nexus/actions/workflows/ci.yml/badge.svg)](https://github.com/yohi/nexus/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/yohi/nexus)](https://github.com/yohi/nexus/releases)
 [![MCP](https://img.shields.io/badge/MCP-Supported-green.svg)](https://modelcontextprotocol.io/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
-**A local-first MCP code index for fast, evidence-based code search and exact symbol retrieval.**
+**A local-first, remote-capable MCP code index for fast, evidence-based code search and exact symbol retrieval.**
 
-Nexus helps AI agents explore large codebases without repeatedly loading whole files. It combines semantic search, ripgrep, AST-aware indexing, exact symbol retrieval, and bounded context extraction behind one local MCP server.
+Nexus helps AI agents explore large codebases without repeatedly loading whole files. It combines semantic search, ripgrep, AST-aware indexing, exact symbol retrieval, and bounded context extraction through standalone stdio, managed local HTTP, or an explicitly configured Managed Remote pilot.
 
 > [!IMPORTANT]
-> **v2 contains breaking changes.** The MCP tool contracts, CLI options, and configuration keys changed from v1. Use the current [MCP tool reference](docs/mcp-tools.md) and [configuration reference](docs/configuration.md) when migrating.
+> **v3 adds the Managed Remote pilot.** Existing local modes remain supported; the remote service is opt-in, private-network-only, read-only and pinned to an approved commit. It is not a production rollout or a public MCP endpoint. The earlier v1 → v2 breaking changes still apply to v1 migrations; see the [tool reference](docs/mcp-tools.md) and [configuration](docs/configuration.md).
 
 ## Quick Start
 
@@ -34,13 +36,13 @@ node dist/bin/nexus.js
 
 The published `@yohi/nexus` package uses GitHub Packages and requires registry/authentication setup. See [Setup](docs/setup.md) for Package Usage.
 
-Nexus stores project-local index data under `<projectRoot>/.nexus` by default.
+Local Nexus stores project-local index data under `<projectRoot>/.nexus` by default.
 
 ### Verify the index
 
 Configure your MCP client with the mode-specific command in [Setup](docs/setup.md), then call `index_status`.
 
-A usable index has a non-null `indexStats.lastIndexedAt` and no `pipelineProgress.lastError`. Initial indexing runs in the background; searches can run while indexing is in progress, but results may be incomplete.
+For local modes, a usable index has a non-null `indexStats.lastIndexedAt` and no `pipelineProgress.lastError`. Initial indexing runs in the background; searches can run while indexing is in progress, but results may be incomplete.
 
 For client-specific setup and the Source Build / Package Usage choice, see [Setup](docs/setup.md).
 
@@ -53,6 +55,9 @@ For client-specific setup and the Source Build / Package Usage choice, see [Setu
 - **Local-first operation** — Ollama can keep source-derived embedding data on the host; externally configured embedding providers may transmit source-derived text to those services.
 - **Observability** — Prometheus metrics and a dashboard/aggregator for multi-process monitoring.
 - **HTTP bridge and server modes** — stdio clients can connect to a project-scoped local HTTP server without manually managing ports or PIDs.
+- **Worktree isolation and shared embeddings** — independent mutable indexes, with optional compatible immutable vector reuse for sibling worktrees.
+- **Live TS/JS navigation** — opt-in LSP tools require a trusted, approved server.
+- **Managed Remote (pilot)** — scoped Bearer credentials, a dedicated approved commit, and read-only search over private HTTPS.
 
 ## Agent Setup
 
@@ -106,6 +111,10 @@ nexus http-bridge
 
 The bridge discovers or starts the project-scoped local HTTP server and forwards stdio JSON-RPC traffic to the Streamable HTTP endpoint.
 
+### Connect to a Managed Remote pilot
+
+An operator deploys `nexus serve-remote --config <path>` using the [Eternal integration contract](docs/remote/eternal-integration-contract.md). Clients connect to the approved private HTTPS `/w/<workspaceId>/mcp` endpoint with an authorized Bearer token. Do not expose the existing local HTTP server. Remote deployment, client compatibility and actual exposure require separate approval.
+
 ### Dashboard
 
 ```bash
@@ -136,7 +145,7 @@ For architecture invariants and current behavioral contracts, see [SPEC.md](SPEC
 
 ## Configuration
 
-Nexus reads project configuration from `.nexus.json` and supports environment-variable overrides for supported settings. Important examples include:
+Local Nexus reads project configuration from `.nexus.json` and supports environment-variable overrides for supported settings. Important examples include:
 
 | Setting | Purpose |
 | --- | --- |
@@ -145,7 +154,7 @@ Nexus reads project configuration from `.nexus.json` and supports environment-va
 | `NEXUS_WATCHER_IGNORE_PATHS` / `watcher.ignorePaths` | Additional watcher/index exclusions |
 | `NEXUS_PACKAGE_MODE` / `packageMode` | Package-distribution constraints |
 
-Do not treat this table as the complete configuration contract. See [Configuration](docs/configuration.md).
+Managed Remote uses an operator-owned external configuration and rejects `NEXUS_*` environment variables; see the [remote contract](docs/remote/eternal-integration-contract.md). Do not treat this table as the complete configuration contract. See [Configuration](docs/configuration.md).
 
 ## Documentation
 
@@ -156,12 +165,15 @@ Do not treat this table as the complete configuration contract. See [Configurati
 | Code-search agent workflow | [skills/code-search/SKILL.md](skills/code-search/SKILL.md) |
 | MCP tools, inputs, outputs, and status values | [docs/mcp-tools.md](docs/mcp-tools.md) |
 | Installation and client setup | [docs/setup.md](docs/setup.md) |
+| Managed Remote configuration and deployment contract | [Eternal integration](docs/remote/eternal-integration-contract.md) |
 | Remote service filesystem prerequisites | [docs/remote-deployment.md](docs/remote-deployment.md) |
+| Embedding tuning | [Autotune](docs/autotune.md) |
 | Runtime configuration | [docs/configuration.md](docs/configuration.md) |
 | Distribution and operator workflow | [docs/distribution.md](docs/distribution.md) |
 | Metrics and dashboards | [docs/observability/README.md](docs/observability/README.md) |
 | Future target state | [ROADMAP.md](ROADMAP.md) |
 | Released changes | [CHANGELOG.md](CHANGELOG.md) |
+| Historical decisions and validation evidence | [Development history](docs/development-history.md) |
 
 ## Development
 

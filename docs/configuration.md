@@ -1,8 +1,8 @@
 # Configuration
 
-This document is the canonical entry point for Nexus runtime configuration. Nexus reads project configuration from `<projectRoot>/.nexus.json`.
+This document is the canonical entry point for Nexus runtime configuration. Local modes read project configuration from `<projectRoot>/.nexus.json`. Managed Remote uses the [external operator-owned configuration contract](remote/eternal-integration-contract.md#remote-config), does not read clone-local configuration, rejects `NEXUS_*` variables and forces remote-specific settings.
 
-## Resolution order
+## Resolution order (local modes)
 
 For most settings:
 
@@ -27,7 +27,7 @@ Empty strings are ignored. Numeric environment variables must be base-10 integer
 - [Runtime, metrics, package mode, and HTTP bridge](configuration/runtime.md)
 - [Managed Remote pilot (`nexus serve-remote`) config and token file](remote/eternal-integration-contract.md#remote-config)
 
-## Example
+## Local configuration example
 
 ```json
 {

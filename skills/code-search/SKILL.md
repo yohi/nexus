@@ -31,7 +31,9 @@ This is an agent procedure, not an MCP protocol requirement. Nexus tools can be 
 
 ### 2. Check the relevant index
 
-- Before Nexus search tools, call `index_status`.
+- Before Nexus search tools, call `index_status` if exposed by the authorized tool list. Determine the operating mode and permitted tools; do not assume the full local tool set.
+- For Managed Remote, the server exposes only an authorized read-only subset against an approved commit. A not-ready/503 response or `REMOTE_UNAVAILABLE` is not a usable index. Do not invoke `reindex`, LSP navigation, or assume local cwd/branch changes affect the remote clone. Ask the operator if the approved revision must change.
+- The following indexing lifecycle rules apply to local modes.
 - `pipelineProgress.status === 'running'` means background indexing is active; searches remain available but may be incomplete.
 - After calling `reindex`, call `index_status` again regardless of whether it returns a completed result, `already_running`, `incomplete`, or raises an exception.
 - Treat indexing as successfully completed only when `pipelineProgress.status === 'idle'`, `indexStats.lastIndexedAt` is non-null, `pipelineProgress.lastError` is absent, and `indexStats.lastError` is absent.
@@ -111,7 +113,7 @@ Return a concise finding with file/symbol references first. Expand to additional
 
 ## Freshness and failure handling
 
-- After branch switches or large file changes, call `reindex` before relying on semantic results.
+- In local modes, after branch switches or large file changes, call `reindex` before relying on semantic results if authorized. In Managed Remote, follow the approved-commit boundary and operator readiness instead; never request a remote reindex.
 - Structured retrieval is fail-closed. Treat `stale`, `not_found`, `unsupported`, `degraded`, `index_incomplete`, or equivalent status/error codes as evidence that exact retrieval is unavailable for that request.
 - A retired symbol identity returns `stale_identity`; a file-hash mismatch returns `stale` with `INDEX_FILE_HASH_MISMATCH`. Do not silently map either case to a similar symbol or return guessed source.
 - Never guess source from a stale or retired `symbolId`.
