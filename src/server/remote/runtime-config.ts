@@ -22,13 +22,14 @@ export function applyRemoteOverrides(config: Config, remote: RemoteConfig, extra
   const http = config.http ?? { host: '127.0.0.1', maxTopK: remote.limits.maxTopK, maxResultsLimit: remote.limits.maxResults };
   const ignorePaths = [...(config.watcher.ignorePaths ?? [])];
   for (const entry of extraIgnorePaths) if (!ignorePaths.includes(entry)) ignorePaths.push(entry);
+  const runtimeStorageRoot = path.join(remote.storageRoot, 'runtime');
   const overridden: Config = {
     ...config,
     storage: {
       ...config.storage,
-      rootDir: remote.storageRoot,
-      metadataDbPath: path.join(remote.storageRoot, 'metadata.db'),
-      vectorDbPath: path.join(remote.storageRoot, 'vectors'),
+      rootDir: runtimeStorageRoot,
+      metadataDbPath: path.join(runtimeStorageRoot, 'metadata.db'),
+      vectorDbPath: path.join(runtimeStorageRoot, 'vectors'),
     },
     lsp: { ...config.lsp, enabled: false },
     watcher: { ...config.watcher, ignorePaths },
@@ -46,9 +47,10 @@ export async function assertRemoteEffectiveConfig(config: Config, remote: Remote
     throw new RemoteConfigError(`Remote effective configuration rejected: ${rule}`);
   };
   if (path.resolve(config.projectRoot) !== remote.workspace.root) fail('project root is not the workspace root');
-  if (path.resolve(config.storage.rootDir) !== remote.storageRoot) fail('storage root is not storageRoot');
+  const runtimeStorageRoot = path.join(remote.storageRoot, 'runtime');
+  if (path.resolve(config.storage.rootDir) !== runtimeStorageRoot) fail('storage root is not storageRoot/runtime');
   for (const target of [config.storage.metadataDbPath, config.storage.vectorDbPath]) {
-    if (!isInside(path.resolve(target), remote.storageRoot)) fail('a storage path is outside storageRoot');
+    if (!isInside(path.resolve(target), runtimeStorageRoot)) fail('a storage path is outside storageRoot/runtime');
   }
   if (config.lsp.enabled) fail('LSP must be disabled');
   if (config.embeddingCache?.shared.enabled === true) fail('the shared embedding cache must be disabled');
