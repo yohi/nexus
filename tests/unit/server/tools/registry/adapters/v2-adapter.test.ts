@@ -218,7 +218,7 @@ describe('v2 adapter over InMemoryTransport', () => {
 
       const result = await client.callTool({ name: 'grep_search', arguments: { pattern: 'authenticate' } });
       expect(result.isError).toBeUndefined();
-      expect(result.structuredContent).toMatchObject({ matches: [{ filePath: expect.any(String) }] });
+      expect(result.structuredContent).toMatchObject({ matches: [{ filePath: expect.any(String) as unknown }] });
 
       const navigation = await client.callTool({
         name: 'get_references',
@@ -244,9 +244,7 @@ describe('v2 adapter over InMemoryTransport', () => {
     const { createTestNexusOptions } = await import('../../../../../shared/create-test-nexus-options.js');
 
     const { options } = await createTestNexusOptions();
-    options.loadFileContent = async (filePath: string) => {
-      return `# README\n\nSample content for ${filePath}\n`;
-    };
+    options.loadFileContent = (filePath: string) => Promise.resolve(`# README\n\nSample content for ${filePath}\n`);
     const server = new McpServer({ name: 'nexus', version: '0.1.0' });
     registerV2Tools(server, buildToolHandlers(options));
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -260,8 +258,8 @@ describe('v2 adapter over InMemoryTransport', () => {
       });
       expect(result.isError).toBeUndefined();
       expect(result.structuredContent).toMatchObject({
-        filePath: expect.any(String),
-        content: expect.any(String),
+        filePath: expect.any(String) as unknown,
+        content: expect.any(String) as unknown,
       });
       expect(result.structuredContent).not.toHaveProperty('mode');
     } finally {
@@ -279,19 +277,19 @@ describe('v2 adapter over InMemoryTransport', () => {
     const handlers: Record<string, ToolHandler> = Object.fromEntries(
       TOOL_DEFINITIONS.map((definition) => [
         definition.name,
-        async (_args: unknown) => ({
+        () => Promise.resolve({
           content: [{ type: 'text' as const, text: '' }],
           structuredContent: {},
         }),
       ]),
     );
-    handlers.get_context = async (args: unknown) => {
+    handlers.get_context = (args: unknown) => {
       const parsed = args as { mode: string };
       receivedModes.push(parsed.mode);
-      return {
+      return Promise.resolve({
         content: [{ type: 'text' as const, text: 'ok' }],
         structuredContent: { mode: parsed.mode },
-      };
+      });
     };
 
     const server = new McpServer({ name: 'nexus', version: '0.1.0' });

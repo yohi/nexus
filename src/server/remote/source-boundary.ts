@@ -1,7 +1,8 @@
-import { createHash } from 'node:crypto';
-import { constants } from 'node:fs';
+import { constants, type BigIntStats } from 'node:fs';
 import { lstat, open, realpath } from 'node:fs/promises';
 import path from 'node:path';
+
+import { loadApprovedBlobs } from './git.js';
 
 export type VerifyOutcome = 'ok' | 'not_found' | 'mismatch';
 
@@ -25,8 +26,15 @@ export interface SourceBoundary {
   readonly approvedPaths: ReadonlySet<string>;
 }
 
-const blobId = (bytes: Buffer): string =>
-  createHash('sha1').update(`blob ${String(bytes.length)}\0`).update(bytes).digest('hex');
+interface CachedFile {
+  readonly bytes: Buffer;
+  readonly stat: BigIntStats;
+}
+
+/** Identity and change metadata; any difference forces re-verification of a cached file. */
+const sameFile = (a: BigIntStats, b: BigIntStats): boolean =>
+  a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs &&
+  a.mode === b.mode;
 
 export async function createSourceBoundary(opts: {
   readonly root: string;
@@ -37,7 +45,13 @@ export async function createSourceBoundary(opts: {
   const approvedPaths: ReadonlySet<string> = new Set(
     [...opts.approvedTree.keys()].filter((key) => !isDeniedPath(key)),
   );
-  const verifiedCache = new Map<string, Buffer>();
+  // Approved contents come from the Git object store (not from hashing worktree bytes), so verification does not
+  // depend on SHA-1 collision resistance. Only eligible paths are loaded.
+  const approvedBlobs = await loadApprovedBlobs(
+    opts.root,
+    [...approvedPaths].map((key) => opts.approvedTree.get(key) ?? ''),
+  );
+  const verifiedCache = new Map<string, CachedFile>();
 
   const normalize = (input: string): string | null => {
     if (typeof input !== 'string' || input.length === 0 || input.includes('\0')) return null;
@@ -50,19 +64,32 @@ export async function createSourceBoundary(opts: {
     return approvedPaths.has(key) ? key : null;
   };
 
-  /** Reads the approved file and returns its bytes only if it is the exact approved blob at the exact location. */
-  const readApproved = async (key: string): Promise<Buffer | null> => {
-    const absolute = path.join(realRoot, key);
+  const statOf = async (absolute: string): Promise<BigIntStats | null> => {
     try {
-      const linkStat = await lstat(absolute);
-      if (linkStat.isSymbolicLink() || !linkStat.isFile()) return null;
+      const linkStat = await lstat(absolute, { bigint: true });
+      return linkStat.isSymbolicLink() || !linkStat.isFile() ? null : linkStat;
+    } catch {
+      return null;
+    }
+  };
+
+  /** Reads the approved file and returns it only if its bytes equal the approved object at the exact location. */
+  const readApproved = async (key: string): Promise<CachedFile | null> => {
+    const absolute = path.join(realRoot, key);
+    const expected = approvedBlobs.get(opts.approvedTree.get(key) ?? '');
+    if (expected === undefined) return null;
+    try {
+      const linkStat = await statOf(absolute);
+      if (linkStat === null) return null;
       if ((await realpath(absolute)) !== absolute) return null;
       const handle = await open(absolute, constants.O_RDONLY | constants.O_NOFOLLOW);
       try {
-        const fdStat = await handle.stat();
+        const fdStat = await handle.stat({ bigint: true });
         if (!fdStat.isFile() || fdStat.dev !== linkStat.dev || fdStat.ino !== linkStat.ino) return null;
         const bytes = await handle.readFile();
-        return blobId(bytes) === opts.approvedTree.get(key) ? bytes : null;
+        const after = await handle.stat({ bigint: true });
+        if (!sameFile(fdStat, after) || !bytes.equals(expected)) return null;
+        return { bytes, stat: after };
       } finally {
         await handle.close();
       }
@@ -75,14 +102,19 @@ export async function createSourceBoundary(opts: {
     const key = normalize(relPath);
     if (key === null) return null;
     const cached = verifiedCache.get(key);
-    if (cached !== undefined) return cached;
-    const bytes = await readApproved(key);
-    if (bytes === null) {
+    if (cached !== undefined) {
+      // Reuse only while identity and change metadata are unchanged; otherwise re-verify (residual risk §11).
+      const current = await statOf(path.join(realRoot, key));
+      if (current !== null && sameFile(cached.stat, current)) return cached.bytes;
+      verifiedCache.delete(key);
+    }
+    const verified = await readApproved(key);
+    if (verified === null) {
       opts.onMismatch();
       return null;
     }
-    verifiedCache.set(key, bytes);
-    return bytes;
+    verifiedCache.set(key, verified);
+    return verified.bytes;
   };
 
   const verify = async (relPath: string): Promise<VerifyOutcome> => {

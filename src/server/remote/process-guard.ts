@@ -19,6 +19,11 @@ export async function assertProcessIsolation(opts: {
   if (Object.keys(opts.env).some((key) => key.startsWith('NEXUS_'))) {
     throw new RemoteConfigError('serve-remote refuses to start with NEXUS_* environment variables set');
   }
+  // LanceDB's native logger writes to fd 2 directly (bypassing the redacting streams) and is configured when the
+  // native module loads, so it can only be disabled by the deployment environment.
+  if (opts.env.LANCEDB_LOG !== 'off') {
+    throw new RemoteConfigError('serve-remote refuses to start unless LANCEDB_LOG=off (native logs bypass redaction)');
+  }
   if (opts.uid === 0) throw new RemoteConfigError('serve-remote refuses to run as root (UID 0)');
   if (await canAccess(opts.workspaceRoot, constants.W_OK)) {
     throw new RemoteConfigError('serve-remote refuses to start: the workspace clone is writable by the service user');

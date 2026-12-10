@@ -160,7 +160,15 @@ export async function loadRemoteConfig(configPath: string): Promise<RemoteConfig
   const storageRoot = requireAbsolutePath(top.storageRoot, 'storageRoot');
   const tokenFile = requireAbsolutePath(top.tokenFile, 'tokenFile');
 
-  const runtimeConfigCanonical = await canonicalOf(runtimeConfigPath);
+  let runtimeConfigCanonical: string;
+  try {
+    runtimeConfigCanonical = await realpath(runtimeConfigPath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      return fail('Remote config runtimeConfigPath cannot be resolved');
+    }
+    runtimeConfigCanonical = await canonicalOf(runtimeConfigPath);
+  }
   if (isInside(runtimeConfigPath, root) || isInside(runtimeConfigCanonical, root)) {
     fail('Remote config runtimeConfigPath must be outside the workspace root');
   }

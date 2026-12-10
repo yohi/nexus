@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "tokens": [
+    {
+      "id": "laptop",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "workspaces": ["markview"]
+    },
+    {
+      "id": "tablet",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "workspaces": ["markview"],
+      "tools": ["grep_search", "get_context", "index_status"],
+      "notAfter": "2027-06-30T00:00:00.000Z"
+    }
+  ]
+}

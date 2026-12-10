@@ -38,6 +38,8 @@ type Projection = Json | RemoteErrorCode;
 
 const PATH_TOOLS: ReadonlySet<RemoteToolName> = new Set(['get_context', 'get_file_outline']);
 const SOURCE_TEXT_KEYS: ReadonlySet<string> = new Set(['source', 'text', 'content']);
+const DEFAULT_SEARCH_TOP_K = 20;
+const DEFAULT_GREP_MAX_RESULTS = 100;
 
 /** Base error code → remote code (design §6.6). */
 const mapBaseError = (code: NexusErrorCode): RemoteErrorCode => {
@@ -104,12 +106,10 @@ export function createRemoteToolHandlers(opts: RemoteToolHandlerOptions): Record
     slot?.retain();
     const timeoutSignal = AbortSignal.timeout(limits.toolTimeoutMs);
     const signal = extra?.signal === undefined ? timeoutSignal : AbortSignal.any([extra.signal, timeoutSignal]);
-    let pending: Promise<NexusToolCallResult>;
-    try {
-      pending = opts.base[name](args, { signal });
-    } catch (error) {
-      pending = Promise.reject(error instanceof Error ? error : new Error('base handler failed'));
-    }
+    // The executor turns a synchronous throw from the base handler into a rejection.
+    const pending = new Promise<NexusToolCallResult>((resolve) => {
+      resolve(opts.base[name](args, { signal }));
+    });
     const settled = pending
       .then((result): BaseOutcome => ({ kind: 'result', result }), (): BaseOutcome => ({ kind: 'thrown' }))
       .finally(() => slot?.release());
@@ -321,7 +321,7 @@ export function createRemoteToolHandlers(opts: RemoteToolHandlerOptions): Record
     if (typeof node === 'string') return literals.some((literal) => node.includes(literal));
     if (Array.isArray(node)) return node.some(hasSensitiveLiteral);
     if (!isRecord(node)) return false;
-    return Object.values(node).some(hasSensitiveLiteral);
+    return Object.entries(node).some(([key, value]) => hasSensitiveLiteral(key) || hasSensitiveLiteral(value));
   };
 
   const handle = async (name: RemoteToolName, rawArgs: unknown, extra?: ToolHandlerExtras): Promise<NexusToolCallResult> => {
@@ -330,6 +330,11 @@ export function createRemoteToolHandlers(opts: RemoteToolHandlerOptions): Record
     try {
       if (opts.isLatched()) return remoteErrorResult('REMOTE_UNAVAILABLE');
       let args: Json = isRecord(rawArgs) ? rawArgs : {};
+      if ((name === 'semantic_search' || name === 'hybrid_search') && args.topK === undefined) {
+        args = { ...args, topK: Math.min(DEFAULT_SEARCH_TOP_K, limits.maxTopK) };
+      } else if (name === 'grep_search' && args.maxResults === undefined) {
+        args = { ...args, maxResults: Math.min(DEFAULT_GREP_MAX_RESULTS, limits.maxResults) };
+      }
       if (PATH_TOOLS.has(name)) {
         const key = typeof args.filePath === 'string' ? boundary.normalize(args.filePath) : null;
         if (key === null) return remoteErrorResult('REMOTE_NOT_FOUND');

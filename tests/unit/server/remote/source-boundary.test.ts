@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { loadApprovedTree } from '../../../../src/server/remote/git.js';
 import { createSourceBoundary, isDeniedPath, type SourceBoundary } from '../../../../src/server/remote/source-boundary.js';
-import { createRepo } from './git-fixture.js';
+import { createRepo, git } from './git-fixture.js';
 
 const cleanup: string[] = [];
 afterEach(async () => {
@@ -116,5 +116,38 @@ describe('SourceBoundary', () => {
     expect(await boundary.verifiedLines('.env')).toBeNull();
     expect(boundary.approvedPaths.has('.env')).toBe(false);
     expect(boundary.approvedPaths.has('src/a.ts')).toBe(true);
+  });
+
+  it('approved bytes come from the Git object store, never from hashing worktree bytes', async () => {
+    const { root, head } = await createRepo(FILES);
+    cleanup.push(root);
+    const tree = new Map(await loadApprovedTree(root, head));
+    await writeFile(path.join(root, 'src/b.ts'), 'forged content not in the object store\n');
+    // `hash-object` without -w computes the blob id but never stores the object.
+    tree.set('src/b.ts', git(root, 'hash-object', 'src/b.ts'));
+    let count = 0;
+    const boundary = await createSourceBoundary({ root, approvedTree: tree, onMismatch: () => { count += 1; } });
+    expect(await boundary.verify('src/b.ts')).toBe('mismatch');
+    expect(count).toBe(1);
+    expect(await boundary.verify('src/a.ts')).toBe('ok');
+  });
+
+  it('re-verifies a cached file whose metadata changed, even when its mtime is restored', async () => {
+    const { root, boundary, mismatches } = await setup();
+    expect(await boundary.verify('src/a.ts')).toBe('ok');
+    const file = path.join(root, 'src/a.ts');
+    const before = await stat(file);
+    await writeFile(file, 'export const a = 7;\nexport const b = 2;\n');
+    await utimes(file, before.atime, before.mtime);
+    expect(await boundary.verifiedBytes('src/a.ts')).toBeNull();
+    expect(mismatches()).toBe(1);
+  });
+
+  it('serves an unchanged cached file again without a mismatch', async () => {
+    const { boundary, mismatches } = await setup();
+    const first = await boundary.verifiedBytes('src/a.ts');
+    expect(first).not.toBeNull();
+    expect(await boundary.verifiedBytes('src/a.ts')).toEqual(first);
+    expect(mismatches()).toBe(0);
   });
 });

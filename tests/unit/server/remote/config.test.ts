@@ -116,15 +116,31 @@ describe('loadRemoteConfig', () => {
     await expectReject(token, /tokenFile/);
   });
 
-  it('rejects a runtimeConfigPath symlink whose target is inside the workspace root', async () => {
-    const target = path.join(clone, 'runtime.json');
-    await writeFile(target, '{}');
-    const link = path.join(outside, 'runtime-link.json');
-    await symlink(target, link);
+  it('rejects an external runtimeConfigPath symlink that targets the workspace', async () => {
+    const internalConfig = path.join(clone, '.nexus.json');
+    await writeFile(internalConfig, '{"private":"workspace config"}');
+    const externalLink = path.join(outside, 'runtime-link.json');
+    await symlink(internalConfig, externalLink);
 
     const value = validConfig();
-    value.runtimeConfigPath = link;
-    await expectReject(value, /runtimeConfigPath/);
+    value.runtimeConfigPath = externalLink;
+    const configFile = await write(value);
+    const error = await loadRemoteConfig(configFile).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(RemoteConfigError);
+    expect((error as Error).message).toMatch(/runtimeConfigPath/);
+    expect((error as Error).message).not.toContain('workspace config');
+    expect((error as Error).message).not.toContain(clone);
+  });
+
+  it('accepts an external runtime config whose path only shares the workspace prefix', async () => {
+    const prefixSibling = path.join(base, 'clone-config');
+    await mkdir(prefixSibling);
+    const value = validConfig();
+    value.runtimeConfigPath = path.join(prefixSibling, 'runtime.json');
+    await expect(loadRemoteConfig(await write(value))).resolves.toMatchObject({
+      runtimeConfigPath: value.runtimeConfigPath,
+    });
   });
 
   it('rejects a workspace root inside storageRoot', async () => {

@@ -11,6 +11,7 @@ import {
   assertRemoteEffectiveConfig,
   ensureStorageBinding,
   listIgnoredEntries,
+  remoteRuntimeDir,
 } from '../../../../src/server/remote/runtime-config.js';
 import { DEFAULT_REMOTE_LIMITS } from '../../../../src/server/remote/types.js';
 import { inspectStorageOwnership } from '../../../../src/server/storage-ownership/preflight.js';
@@ -57,7 +58,9 @@ describe('applyRemoteOverrides / assertRemoteEffectiveConfig', () => {
       remote(),
       ['secret.log', 'build/'],
     );
+    // The binding marker lives in storageRoot itself; Nexus's storage-ownership claims cover storageRoot/runtime.
     expect(config.storage.rootDir).toBe(path.join(storageRoot, 'runtime'));
+    expect(remoteRuntimeDir(storageRoot)).toBe(path.join(storageRoot, 'runtime'));
     expect(config.storage.metadataDbPath).toBe(path.join(storageRoot, 'runtime', 'metadata.db'));
     expect(config.storage.vectorDbPath).toBe(path.join(storageRoot, 'runtime', 'vectors'));
     expect(config.lsp.enabled).toBe(false);
@@ -70,10 +73,19 @@ describe('applyRemoteOverrides / assertRemoteEffectiveConfig', () => {
 
   it('rejects a config whose storage, LSP or shared cache escaped the overrides', async () => {
     const good = applyRemoteOverrides(await loaded(), remote(), []);
+    const inRuntimePrefixDirectory = {
+      ...good,
+      storage: {
+        ...good.storage,
+        metadataDbPath: path.join(remoteRuntimeDir(storageRoot), '..data', 'metadata.db'),
+      },
+    };
+    await expect(assertRemoteEffectiveConfig(inRuntimePrefixDirectory, remote())).resolves.toBeUndefined();
+
     const cases: Config[] = [
       { ...good, storage: { ...good.storage, metadataDbPath: path.join(root, '.nexus', 'metadata.db') } },
-      { ...good, storage: { ...good.storage, rootDir: storageRoot } },
       { ...good, storage: { ...good.storage, rootDir: path.join(root, '.nexus') } },
+      { ...good, storage: { ...good.storage, rootDir: storageRoot } },
       { ...good, lsp: { ...good.lsp, enabled: true } },
       { ...good, embeddingCache: { shared: { enabled: true, directory: null, maxBytes: 1, maxUnusedDays: 1 } } },
       { ...good, projectRoot: base },
@@ -93,7 +105,6 @@ describe('ensureStorageBinding', () => {
   it('creates the marker for a new storage root and accepts it on restart', async () => {
     await ensureStorageBinding(storageRoot, binding);
     expect(JSON.parse(await readFile(path.join(storageRoot, 'remote-binding.json'), 'utf8'))).toEqual({ schemaVersion: 1, ...binding });
-    expect(await readFile(path.join(storageRoot, 'remote-binding.json'), 'utf8')).toContain('"workspaceId":"markview"');
     expect(await readdir(storageRoot)).toEqual(['remote-binding.json']);
     await expect(ensureStorageBinding(storageRoot, binding)).resolves.toBeUndefined();
   });

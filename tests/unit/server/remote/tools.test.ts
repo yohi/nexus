@@ -5,9 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { loadApprovedTree } from '../../../../src/server/remote/git.js';
 import { createSlotGate, runWithSlot, type Slot } from '../../../../src/server/remote/slots.js';
-import { createSourceBoundary } from '../../../../src/server/remote/source-boundary.js';
+import { createSourceBoundary, type SourceBoundary } from '../../../../src/server/remote/source-boundary.js';
 import { createRemoteToolHandlers, remoteErrorResult } from '../../../../src/server/remote/tools.js';
-import type { SourceBoundary } from '../../../../src/server/remote/source-boundary.js';
 import { DEFAULT_REMOTE_LIMITS, type RemoteLimits, type RemoteToolName } from '../../../../src/server/remote/types.js';
 import type { ToolName } from '../../../../src/server/tools/registry/definitions.js';
 import { errorResult, toolResult } from '../../../../src/server/tools/tool-support.js';
@@ -138,6 +137,23 @@ describe('error mapping', () => {
       expect(codeOf(result)).toBe(code);
       expect(JSON.stringify(result)).not.toContain(message);
     }
+  });
+
+  it('a base handler that throws synchronously maps to REMOTE_INTERNAL and releases its slot', async () => {
+    base.index_status = vi.fn<ToolHandler>(() => {
+      throw new Error(`sync failure at ${root}`);
+    });
+    const gate = createSlotGate({ maxConcurrentRequests: 1, perPrincipalConcurrency: 1 });
+    const slot = gate.acquire('a') as Slot;
+    const handlers = await build();
+    const result = await runWithSlot(slot, () => handlers.index_status({}));
+    expect(codeOf(result)).toBe('REMOTE_INTERNAL');
+    expect(JSON.stringify(result)).not.toContain(root);
+    expect(gate.acquire('b')).toBe('global_full');
+    slot.release();
+    const nextSlot = gate.acquire('b');
+    expect(typeof nextSlot).toBe('object');
+    if (typeof nextSlot === 'object') nextSlot.release();
   });
 
   it('thrown base error maps to REMOTE_INTERNAL', async () => {
@@ -289,6 +305,51 @@ describe('index_status projection', () => {
 });
 
 describe('output scan and limits', () => {
+  it('applies lower configured limits when search count arguments are omitted', async () => {
+    base.semantic_search = ok({ results: [] });
+    base.hybrid_search = ok({ results: [] });
+    base.grep_search = ok({ matches: [] });
+    const handlers = await build({ maxTopK: 5, maxResults: 10 });
+
+    await handlers.semantic_search({ query: 'q' });
+    await handlers.hybrid_search({ query: 'q' });
+    await handlers.grep_search({ pattern: 'q' });
+
+    expect(base.semantic_search).toHaveBeenCalledWith({ query: 'q', topK: 5 }, expect.anything());
+    expect(base.hybrid_search).toHaveBeenCalledWith({ query: 'q', topK: 5 }, expect.anything());
+    expect(base.grep_search).toHaveBeenCalledWith({ pattern: 'q', maxResults: 10 }, expect.anything());
+  });
+
+  it('preserves explicit search counts under default remote limits', async () => {
+    base.semantic_search = ok({ results: [] });
+    base.hybrid_search = ok({ results: [] });
+    base.grep_search = ok({ matches: [] });
+    const handlers = await build();
+
+    await handlers.semantic_search({ query: 'q', topK: 7 });
+    await handlers.hybrid_search({ query: 'q', topK: 8 });
+    await handlers.grep_search({ pattern: 'q', maxResults: 9 });
+
+    expect(base.semantic_search).toHaveBeenCalledWith({ query: 'q', topK: 7 }, expect.anything());
+    expect(base.hybrid_search).toHaveBeenCalledWith({ query: 'q', topK: 8 }, expect.anything());
+    expect(base.grep_search).toHaveBeenCalledWith({ pattern: 'q', maxResults: 9 }, expect.anything());
+  });
+
+  it('uses existing search defaults when the remote limits are unchanged', async () => {
+    base.semantic_search = ok({ results: [] });
+    base.hybrid_search = ok({ results: [] });
+    base.grep_search = ok({ matches: [] });
+    const handlers = await build();
+
+    await handlers.semantic_search({ query: 'q' });
+    await handlers.hybrid_search({ query: 'q' });
+    await handlers.grep_search({ pattern: 'q' });
+
+    expect(base.semantic_search).toHaveBeenCalledWith({ query: 'q', topK: 20 }, expect.anything());
+    expect(base.hybrid_search).toHaveBeenCalledWith({ query: 'q', topK: 20 }, expect.anything());
+    expect(base.grep_search).toHaveBeenCalledWith({ pattern: 'q', maxResults: 100 }, expect.anything());
+  });
+
   it('sensitive literal → REMOTE_INTERNAL', async () => {
     base.get_file_outline = ok({ status: 'ok', filePath: 'src/b.ts', note: '/srv/nexus-storage/metadata.db' });
     expect(codeOf(await call('get_file_outline', { filePath: 'src/b.ts' }))).toBe('REMOTE_INTERNAL');
@@ -299,6 +360,13 @@ describe('output scan and limits', () => {
     base.get_file_outline = ok({ status: 'ok', filePath: 'src/b.ts', note: sensitivePath });
     const result = (await build({}, undefined, [sensitivePath])).get_file_outline({ filePath: 'src/b.ts' });
     expect(codeOf(await result)).toBe('REMOTE_INTERNAL');
+  });
+
+  it('rejects sensitive literals in nested response property names', async () => {
+    base.get_file_outline = ok({
+      status: 'ok', filePath: 'src/b.ts', items: [{ '/srv/nexus-storage/metadata.db': true }],
+    });
+    expect(codeOf(await call('get_file_outline', { filePath: 'src/b.ts' }))).toBe('REMOTE_INTERNAL');
   });
 
   it('absolute filePath → REMOTE_INTERNAL', async () => {

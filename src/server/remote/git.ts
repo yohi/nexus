@@ -1,22 +1,62 @@
 import { execFile } from 'node:child_process';
-import { lstat } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { access, lstat, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 const MAX_GIT_OUTPUT_BYTES = 256 * 1024 * 1024;
+const OBJECT_ID = /^[0-9a-f]{40}$/;
+
+const canAccess = (target: string, mode: number): Promise<boolean> => access(target, mode).then(() => true, () => false);
+
+const resolvedGit = new Map<string, Promise<string>>();
+
+async function findGit(searchPath: string): Promise<string> {
+  for (const dir of searchPath.split(path.delimiter)) {
+    if (dir === '' || !path.isAbsolute(dir)) continue;
+    const candidate = path.join(dir, 'git');
+    try {
+      if (!(await stat(candidate)).isFile() || !(await canAccess(candidate, constants.X_OK))) continue;
+      const real = await realpath(candidate);
+      // A directory or file the service user can write could be swapped for another program (Sonar S4036).
+      const writable = await Promise.all([dir, path.dirname(real), real].map((target) => canAccess(target, constants.W_OK)));
+      if (writable.some(Boolean)) continue;
+      return real;
+    } catch {
+      continue;
+    }
+  }
+  throw new Error('git executable not found in a PATH directory that is absolute and not writable by the service user');
+}
+
+/**
+ * Resolves the git executable once per PATH value: the first absolute PATH entry whose `git` is executable and whose
+ * directory, real directory and real file are not writable by the service user. Relative entries are ignored.
+ */
+export function resolveGitExecutable(searchPath: string = process.env.PATH ?? ''): Promise<string> {
+  let pending = resolvedGit.get(searchPath);
+  if (pending === undefined) {
+    pending = findGit(searchPath);
+    pending.catch(() => resolvedGit.delete(searchPath));
+    resolvedGit.set(searchPath, pending);
+  }
+  return pending;
+}
 
 /**
  * Runs git against the dedicated clone with every repository-configurable execution path disabled (design §6.5):
  * no system/global config, no attributes from the system, no replace objects, no fsmonitor, no hooks, no prompts.
+ * The executable is an absolute, non-writable path and the child's PATH is fixed to its directory.
  */
-export function runGit(root: string, args: readonly string[], signal?: AbortSignal): Promise<Buffer> {
+export async function runGit(root: string, args: readonly string[], signal?: AbortSignal, input?: Buffer): Promise<Buffer> {
+  const gitPath = await resolveGitExecutable();
   const env: NodeJS.ProcessEnv = {
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_CONFIG_GLOBAL: '/dev/null',
     GIT_ATTR_NOSYSTEM: '1',
     GIT_NO_REPLACE_OBJECTS: '1',
     GIT_TERMINAL_PROMPT: '0',
+    PATH: path.dirname(gitPath),
   };
-  if (process.env.PATH !== undefined) env.PATH = process.env.PATH;
   if (process.env.HOME !== undefined) env.HOME = process.env.HOME;
   const fullArgs = [
     '--no-optional-locks',
@@ -27,8 +67,8 @@ export function runGit(root: string, args: readonly string[], signal?: AbortSign
     ...args,
   ];
   return new Promise((resolve, reject) => {
-    execFile(
-      'git',
+    const child = execFile(
+      gitPath,
       fullArgs,
       { env, encoding: 'buffer', maxBuffer: MAX_GIT_OUTPUT_BYTES, ...(signal === undefined ? {} : { signal }) },
       (error, stdout) => {
@@ -39,7 +79,34 @@ export function runGit(root: string, args: readonly string[], signal?: AbortSign
         resolve(stdout);
       },
     );
+    child.stdin?.on('error', () => undefined);
+    child.stdin?.end(input);
   });
+}
+
+/**
+ * Reads approved blob contents from the clone's object store with one `git cat-file --batch` (design §6.5, Sonar
+ * S4790): verification compares worktree bytes with these contents, so it does not rely on SHA-1 collision
+ * resistance. Missing objects and non-blob objects are omitted; ids that are not 40-hex are never sent to git.
+ */
+export async function loadApprovedBlobs(root: string, objectIds: Iterable<string>): Promise<ReadonlyMap<string, Buffer>> {
+  const ids = [...new Set([...objectIds].filter((id) => OBJECT_ID.test(id)))];
+  const blobs = new Map<string, Buffer>();
+  if (ids.length === 0) return blobs;
+  const output = await runGit(root, ['cat-file', '--batch'], undefined, Buffer.from(`${ids.join('\n')}\n`));
+  let offset = 0;
+  while (offset < output.length) {
+    const lineEnd = output.indexOf(0x0a, offset);
+    if (lineEnd === -1) throw new Error('git cat-file output is truncated');
+    const [id, type, sizeText] = output.subarray(offset, lineEnd).toString('utf8').split(' ');
+    offset = lineEnd + 1;
+    if (type === 'missing' || sizeText === undefined) continue;
+    const size = Number(sizeText);
+    if (!Number.isSafeInteger(size) || size < 0 || offset + size > output.length) throw new Error('git cat-file output is malformed');
+    if (type === 'blob' && id !== undefined) blobs.set(id, Buffer.from(output.subarray(offset, offset + size)));
+    offset += size + 1;
+  }
+  return blobs;
 }
 
 export type ClonePreconditionFailure =

@@ -138,7 +138,7 @@ const harness = async (overrides: Partial<ServeRemoteCliDependencies> = {}): Pro
 };
 
 const start = async (h: Harness, argv = ['--config', '/srv/remote/remote.json']) => {
-  await runServeRemoteCli(argv, { PATH: '/usr/bin', HOME: '/home/svc' }, h.deps);
+  await runServeRemoteCli(argv, { PATH: '/usr/bin', HOME: '/home/svc', LANCEDB_LOG: 'off' }, h.deps);
 };
 
 afterEach(() => {
