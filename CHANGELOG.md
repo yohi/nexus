@@ -1,5 +1,39 @@
 # Changelog
 
+## [3.0.0](https://github.com/yohi/nexus/compare/v2.12.0...v3.0.0) (2026-12-10)
+
+
+### Features
+
+* **remote:** serve-remoteコマンドとHTTPリスナーを追加（Remote MCP 2/3） ([9132bc5](https://github.com/yohi/nexus/commit/9132bc5455606277244c1ad99b55e990a4c1eb94))
+* **remote:** serve-remoteコマンドとランタイム統合を追加 ([21efc5a](https://github.com/yohi/nexus/commit/21efc5a2e79a749e8aefa02d407409f689e7b2a2))
+* **remote:** serve-remoteコマンドとランタイム統合を追加 ([fea9a34](https://github.com/yohi/nexus/commit/fea9a342ae9917eea460159c7b8cd5b1742be914))
+* **remote:** トークンファイル検証と静的トークン認証を追加 ([59ee4d7](https://github.com/yohi/nexus/commit/59ee4d7ff562f60a48fd097192ca22dc6fa2216a)), closes [#389](https://github.com/yohi/nexus/issues/389)
+* **remote:** リモート専用Streamable HTTPリスナーを追加 ([cb4a8e9](https://github.com/yohi/nexus/commit/cb4a8e9b5c46109b6814c0f8332150ad4655096a))
+* **remote:** リモート専用Streamable HTTPリスナーを追加 ([6950e6d](https://github.com/yohi/nexus/commit/6950e6dd9395896aceb673bddf0dba32e6714aa0))
+* **remote:** リモート設定・トークン認証・承認コミット境界を追加（Remote MCP 1/3） ([72fc00a](https://github.com/yohi/nexus/commit/72fc00a3d3bfb124d7aae1389a5cf45419510e8b))
+* **remote:** リモート設定の読み込みと検証を追加 ([dbf6368](https://github.com/yohi/nexus/commit/dbf63685b3c9fca3be19fe73c0e550f06c44aa7f)), closes [#389](https://github.com/yohi/nexus/issues/389)
+* **remote:** 承認コミット境界とファイル適格性検証を追加 ([ec55d4c](https://github.com/yohi/nexus/commit/ec55d4c551ab70158b22474a555f2ebb16d5b1a0))
+* **remote:** 統合テスト・連携契約と残存リスク修正を追加（Remote MCP 3/3） ([45e0753](https://github.com/yohi/nexus/commit/45e0753571da5d4d8104ea3a979688633dd67905))
+* **remote:** 読み取り専用ツール許可リストと応答出自検証を追加 ([be0488e](https://github.com/yohi/nexus/commit/be0488e2f60604778a76a3263ab878d0e56b4464))
+
+
+### Bug Fixes
+
+* **remote:** BOM付きソースのreadiness照合を修正 ([7eb65a2](https://github.com/yohi/nexus/commit/7eb65a24d6f7d80b4e9c62468986824fdc0fff99))
+* **remote:** ready後の定期ソーススイープとLANCEDB_LOG必須チェックを追加 ([aa1b98b](https://github.com/yohi/nexus/commit/aa1b98b21c40a56a6edd4420fbe887cfc053b864)), closes [#389](https://github.com/yohi/nexus/issues/389)
+* **remote:** storage領域と初回準備を分離 ([d35805c](https://github.com/yohi/nexus/commit/d35805c143835b53162687a1bee074d8eefac075))
+* **remote:** ソース検証のSHA-1依存とgit実行経路を是正 ([e405996](https://github.com/yohi/nexus/commit/e4059960668f0af46ecb4fb0eb52f2715705b86c)), closes [#389](https://github.com/yohi/nexus/issues/389)
+* **remote:** 切断時の応答slotを解放 ([8323efc](https://github.com/yohi/nexus/commit/8323efc4f5eb21fd6d800b896ebd2bf9bb8718e3))
+* **remote:** 検索件数の省略時に設定上限を適用 ([2a0a054](https://github.com/yohi/nexus/commit/2a0a054da66e2df4c1e7a75eb32cb5a072087270))
+* **remote:** 設定パスの包含判定を厳密化 ([1df53ce](https://github.com/yohi/nexus/commit/1df53ce422c24a1675ee22c2bffe9191993294aa))
+* リモート検証とスロット保持を厳密化 ([8c0631f](https://github.com/yohi/nexus/commit/8c0631fe38843647ae7f568fea6565c8f1705c3d))
+
+
+### Miscellaneous Chores
+
+* prepare Nexus v3.0.0 hybrid MCP release ([136f2ec](https://github.com/yohi/nexus/commit/136f2ece1e5e6d810cbc11a0a02dad2d51937bfe)), closes [#389](https://github.com/yohi/nexus/issues/389)
+
 ## [2.12.0](https://github.com/yohi/nexus/compare/v2.11.1...v2.12.0) (2026-12-09)
 
 
