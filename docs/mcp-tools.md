@@ -341,8 +341,8 @@ reported explicitly rather than being treated as a skipped structured tool.
 
 Remote responses differ from local ones:
 
-- Paths are workspace-relative, and only files in the approved commit's tree that pass the denied-path rules (`.git`, `.nexus`, `.nexus.json`, `.env*`; symlinks and non-regular files are not in the eligible tree) are returned.
+- Paths are workspace-relative, and only files in the approved commit's tree that pass the denied-path rules (`.git`, `.nexus`, `.nexus.json`, `.env`, `.env.*`; symlinks and non-regular files are not in the eligible tree) are returned.
 - Result items keep only documented fields; `index_status` returns a projection without file names, error messages or plugin internals.
 - Errors use only `REMOTE_INVALID_ARGUMENT`, `REMOTE_NOT_FOUND`, `REMOTE_UNAVAILABLE` and `REMOTE_INTERNAL`, with generic messages.
 
-Local `nexus serve`, stdio and the HTTP bridge keep the full twelve-tool surface and `NEXUS_*` error codes.
+Local `nexus serve`, stdio, and the HTTP bridge keep the full twelve-tool surface. The v1 stdio adapter returns `errorResult` with `error` and `message`, but no `code`; the v2 adapter used by `nexus serve` adds `NEXUS_*` error codes. The HTTP bridge forwards the local HTTP v2 response format.

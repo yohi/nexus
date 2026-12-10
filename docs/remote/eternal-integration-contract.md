@@ -185,7 +185,8 @@ unknown billing fails closed.
 - Redaction covers stdout, stderr and `indexer.log*` only; LanceDB's native log is off. Another native dependency
   writing to a file descriptor directly would not be covered.
 - `forbiddenPathProbes` checks only the listed paths; it does not prove isolation.
-- The `<clone>/.nexus/` witness directory is the one writable directory inside the clone. Any write under it while
-  serving latches `SOURCE_CHANGED` (fail-closed); Nexus writes the witness only during startup admission.
+- The `<clone>/.nexus/` witness directory is the one writable directory inside the clone. It is excluded from the
+  approved source set and ignored by the watcher, so writes there are not guaranteed to latch `SOURCE_CHANGED`. Nexus
+  writes the witness only during startup admission; approved tracked files remain subject to source verification.
 - Client support for secret-expanded custom headers in remote MCP configs must be verified before rollout.
 - Nothing in this document proves deployability, authentication strength in operation, or cost behaviour.
