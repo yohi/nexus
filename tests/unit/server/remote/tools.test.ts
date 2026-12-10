@@ -143,9 +143,17 @@ describe('error mapping', () => {
     base.index_status = vi.fn<ToolHandler>(() => {
       throw new Error(`sync failure at ${root}`);
     });
-    const result = await call('index_status', {});
+    const gate = createSlotGate({ maxConcurrentRequests: 1, perPrincipalConcurrency: 1 });
+    const slot = gate.acquire('a') as Slot;
+    const handlers = await build();
+    const result = await runWithSlot(slot, () => handlers.index_status({}));
     expect(codeOf(result)).toBe('REMOTE_INTERNAL');
     expect(JSON.stringify(result)).not.toContain(root);
+    expect(gate.acquire('b')).toBe('global_full');
+    slot.release();
+    const nextSlot = gate.acquire('b');
+    expect(typeof nextSlot).toBe('object');
+    if (typeof nextSlot === 'object') nextSlot.release();
   });
 
   it('thrown base error maps to REMOTE_INTERNAL', async () => {
