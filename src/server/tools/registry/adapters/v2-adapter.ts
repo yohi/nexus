@@ -1,8 +1,8 @@
-import { fromJsonSchema, McpServer, type JsonSchemaType } from '@modelcontextprotocol/server';
+import { fromJsonSchema, type JsonSchemaType, type McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 
 import { classifyErrorMessage } from '../../../errors.js';
-import { TOOL_DEFINITIONS } from '../definitions.js';
+import { TOOL_DEFINITIONS, type ToolName } from '../definitions.js';
 import type { NeutralField, NeutralSchema } from '../schemas-neutral.js';
 import type { NexusToolCallResult, ToolHandler } from '../../types.js';
 
@@ -140,16 +140,32 @@ export const withErrorCode = (result: NexusToolCallResult): NexusToolCallResult 
   return { ...result, structuredContent: { ...result.structuredContent, code } };
 };
 
+/** Remote-mode registration options (design §6.6). Omitting them keeps the local behaviour unchanged. */
+export interface V2RegistrationOptions {
+  /** Restricts registration to these tools; only their handlers are required. */
+  readonly toolNames?: readonly ToolName[];
+  /** Replaces the default `withErrorCode` result mapping. */
+  readonly resultMapper?: (result: NexusToolCallResult) => NexusToolCallResult;
+  /** When set, an argument validation failure in the callback returns this result instead of throwing. */
+  readonly argumentErrorResult?: () => NexusToolCallResult;
+}
+
 export const registerV2Tools = (
   server: McpServer,
   handlers: Record<string, ToolHandler>,
   limits: V2ToolLimits = DEFAULT_V2_TOOL_LIMITS,
+  options: V2RegistrationOptions = {},
 ): void => {
-  for (const definition of TOOL_DEFINITIONS) {
+  const mapResult = options.resultMapper ?? withErrorCode;
+  const selected = options.toolNames === undefined
+    ? TOOL_DEFINITIONS
+    : TOOL_DEFINITIONS.filter((definition) => options.toolNames?.includes(definition.name) === true);
+  for (const definition of selected) {
     const handler = handlers[definition.name];
     if (handler === undefined) {
       throw new Error(`missing handler for tool: ${definition.name}`);
     }
+    const argumentSchema = toZodV4Object(definition.input, limits);
     server.registerTool(
       definition.name,
       {
@@ -157,8 +173,15 @@ export const registerV2Tools = (
         inputSchema: fromJsonSchema(toV2JsonSchema(definition.input, limits)),
       },
       async (args, extra) => {
-        const normalizedArgs = toZodV4Object(definition.input, limits).parse(args);
-        return withErrorCode(await handler(normalizedArgs, { signal: extra.mcpReq.signal }));
+        let normalizedArgs: unknown;
+        if (options.argumentErrorResult === undefined) {
+          normalizedArgs = argumentSchema.parse(args);
+        } else {
+          const parsed = argumentSchema.safeParse(args);
+          if (!parsed.success) return options.argumentErrorResult();
+          normalizedArgs = parsed.data;
+        }
+        return mapResult(await handler(normalizedArgs, { signal: extra.mcpReq.signal }));
       },
     );
   }
