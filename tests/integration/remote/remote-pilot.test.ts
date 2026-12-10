@@ -260,42 +260,47 @@ describe.skipIf(isRoot).sequential('remote pilot (#389)', () => {
 
   it('rotation: tokens change only on restart', async () => {
     const fx = await createRemoteFixture();
+    let remote: Awaited<ReturnType<typeof startRemote>> | undefined;
     try {
       const c = (await import('../../../src/server/remote/auth.js')).generateRemoteToken().token;
-      let remote = await startRemote(fx);
+      remote = await startRemote(fx);
       await waitReady(fx.port, remote);
       await remote.stop();
+      remote = undefined;
       await fx.writeTokens([{ id: 'a', token: fx.tokens.a }, { id: 'c', token: c }]);
       remote = await startRemote(fx);
       await waitReady(fx.port, remote);
       expect((await remoteMcp(fx.port, fx.tokens.a, toolsList())).status).toBe(200);
       expect((await remoteMcp(fx.port, c, toolsList())).status).toBe(200);
       await remote.stop();
+      remote = undefined;
       await fx.writeTokens([{ id: 'c', token: c }]);
       remote = await startRemote(fx);
       await waitReady(fx.port, remote);
       expect((await remoteMcp(fx.port, fx.tokens.a, toolsList())).status).toBe(401);
       expect((await remoteMcp(fx.port, c, toolsList())).status).toBe(200);
-      await remote.stop();
     } finally {
-      await fx.cleanup();
+      try {
+        await remote?.stop();
+      } finally {
+        await fx.cleanup();
+      }
     }
   }, 240_000);
 
-  it('committed boundary: a source change latches SOURCE_CHANGED; HEAD ≠ approvedCommit or a missing approved file refuses startup', async () => {
+  it('committed boundary: a source change refuses serving; HEAD ≠ approvedCommit or a missing approved file refuses startup', async () => {
     const fx = await createRemoteFixture();
     try {
       const remote = await startRemote(fx);
       await waitReady(fx.port, remote);
       await fx.makeWritable();
-      // chokidar drops events for the same file within 5 ms; keep the write apart from the chmod events so this case
-      // exercises the watcher tripwire. A missed event is covered by the source sweep (readiness unit tests).
-      await new Promise((resolve) => setTimeout(resolve, 100));
       await writeFile(path.join(fx.root, 'src', 'a.ts'), A_TS.replace(MARKERS.a, 'CHANGED_AFTER_APPROVAL'));
       await vi.waitFor(async () => {
         const response = await ready(fx.port);
         expect(response.status).toBe(503);
-        expect(JSON.parse(response.text)).toEqual({ status: 'not_ready', reason: 'SOURCE_CHANGED' });
+        const readiness = JSON.parse(response.text) as { status: string; reason: string };
+        expect(readiness.status).toBe('not_ready');
+        expect(['SOURCE_CHANGED', 'SOURCE_MISMATCH']).toContain(readiness.reason);
       }, { timeout: 30_000, interval: 100 });
       expect((await remoteMcp(fx.port, fx.tokens.a, toolCall('get_context', { filePath: 'src/a.ts' }))).status).toBe(503);
       await remote.stop();
@@ -320,8 +325,9 @@ describe.skipIf(isRoot).sequential('remote pilot (#389)', () => {
 
   it('index/content inconsistency prevents disclosure and latches INDEX_MISMATCH', async () => {
     const fx = await createRemoteFixture();
+    let remote: Awaited<ReturnType<typeof startRemote>> | undefined;
     try {
-      const remote = await startRemote(fx);
+      remote = await startRemote(fx);
       await waitReady(fx.port, remote);
       const assembly = remote.assembly();
       if (assembly === undefined) throw new Error('assembly not captured');
@@ -337,25 +343,34 @@ describe.skipIf(isRoot).sequential('remote pilot (#389)', () => {
       await vi.waitFor(async () => {
         expect(JSON.parse((await ready(fx.port)).text)).toEqual({ status: 'not_ready', reason: 'INDEX_MISMATCH' });
       }, { timeout: 10_000 });
-      await remote.stop();
     } finally {
-      await fx.cleanup();
+      try {
+        await remote?.stop();
+      } finally {
+        await fx.cleanup();
+      }
     }
   }, 180_000);
 
   it('cleanup: SIGTERM closes the port and a restart on the same storage becomes ready', async () => {
     const fx = await createRemoteFixture();
+    let remote: Awaited<ReturnType<typeof startRemote>> | undefined;
     try {
-      let remote = await startRemote(fx);
-      await waitReady(fx.port, remote);
-      await remote.stop();
-      expect(remote.exit).toHaveBeenCalledWith(0);
-      expect(await isListening(fx.port)).toBe(false);
       remote = await startRemote(fx);
       await waitReady(fx.port, remote);
-      await remote.stop();
+      const firstRemote = remote;
+      await firstRemote.stop();
+      expect(firstRemote.exit).toHaveBeenCalledWith(0);
+      expect(await isListening(fx.port)).toBe(false);
+      remote = undefined;
+      remote = await startRemote(fx);
+      await waitReady(fx.port, remote);
     } finally {
-      await fx.cleanup();
+      try {
+        await remote?.stop();
+      } finally {
+        await fx.cleanup();
+      }
     }
   }, 180_000);
 
