@@ -92,8 +92,11 @@ describe("documentation architecture and structured retrieval guidance", () => {
   it("separates current specification from future roadmap state", () => {
     expect(spec).toContain("canonical source for **current** Nexus architecture");
     expect(spec).toContain("[ROADMAP.md](ROADMAP.md)");
-    expect(roadmap).toContain("**future target state and planned work**");
-    expect(roadmap).toContain("**Planned**");
+    expect(normalizeSpecText(roadmap)).toContain(
+      "future target state and planned work, not the authority for current runtime behavior",
+    );
+    expect(roadmap).toMatch(/^## Implemented foundation\b/m);
+    expect(roadmap).toMatch(/^## Conditional future work$/m);
     expect(roadmap).toContain("[SPEC.md](SPEC.md)");
   });
 
@@ -305,7 +308,17 @@ describe("SPEC.md §6 retrieval architecture boundary guidance (subsection-scope
       section,
       "not persisted as authoritative reference/call/type graphs",
     );
-    expectPhraseInSection(section, "yohi/nexus#298");
+    expectPhraseInSection(section, "of the current working tree");
+    expectPhraseInSection(section, "instead of falling back to stale persisted edges");
+    expectPhraseInSection(section, "local TS/JS navigation tools");
+    for (const tool of ["get_definition", "get_references", "get_implementations"]) {
+      expectPhraseInSection(section, tool);
+    }
+    expectPhraseInSection(section, "are implemented");
+    expectPhraseInSection(section, "opt-in and require an Owner-approved trusted executable");
+    expectPhraseInSection(section, "Real-server verification is tracked");
+    expectPhraseInSection(section, "this does not establish real-server acceptance");
+    expectPhraseInSection(section, "Managed Remote does not register these tools");
   });
 
   it("keeps 6.7 scoped to evidence-gated non-goals rejecting persistent graphs in general", () => {
