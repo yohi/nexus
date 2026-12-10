@@ -99,8 +99,8 @@ describe('loadRemoteConfig', () => {
     await expectReject(c, /storageRoot/);
   });
 
-  it('rejects runtimeConfigPath and storageRoot under a workspace ..data directory', async () => {
-    const hiddenByPrefix = path.join(clone, '..data');
+  it('treats ..-prefixed child directories as inside the workspace root', async () => {
+    const hiddenByPrefix = path.join(clone, '..cache');
     await mkdir(hiddenByPrefix);
 
     const runtime = validConfig();
@@ -110,6 +110,10 @@ describe('loadRemoteConfig', () => {
     const storage = validConfig();
     storage.storageRoot = path.join(hiddenByPrefix, 'storage');
     await expectReject(storage, /storageRoot/);
+
+    const token = validConfig();
+    token.tokenFile = path.join(hiddenByPrefix, 'tokens.json');
+    await expectReject(token, /tokenFile/);
   });
 
   it('rejects an external runtimeConfigPath symlink that targets the workspace', async () => {

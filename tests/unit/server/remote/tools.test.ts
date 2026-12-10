@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { loadApprovedTree } from '../../../../src/server/remote/git.js';
 import { createSlotGate, runWithSlot, type Slot } from '../../../../src/server/remote/slots.js';
-import { createSourceBoundary } from '../../../../src/server/remote/source-boundary.js';
+import { createSourceBoundary, type SourceBoundary } from '../../../../src/server/remote/source-boundary.js';
 import { createRemoteToolHandlers, remoteErrorResult } from '../../../../src/server/remote/tools.js';
 import { DEFAULT_REMOTE_LIMITS, type RemoteLimits, type RemoteToolName } from '../../../../src/server/remote/types.js';
 import type { ToolName } from '../../../../src/server/tools/registry/definitions.js';
@@ -34,14 +34,19 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-const build = async (limits: Partial<RemoteLimits> = {}) => {
+const build = async (
+  limits: Partial<RemoteLimits> = {},
+  onBoundary?: (boundary: SourceBoundary) => void,
+  extraSensitiveLiterals: readonly string[] = [],
+) => {
   const tree = await loadApprovedTree(root, 'HEAD');
   const boundary = await createSourceBoundary({ root, approvedTree: tree, onMismatch: () => latches.push('SOURCE_MISMATCH') });
+  onBoundary?.(boundary);
   return createRemoteToolHandlers({
     base: base as Record<ToolName, ToolHandler>,
     boundary,
     limits: { ...DEFAULT_REMOTE_LIMITS, ...limits },
-    sensitiveLiterals: [root, '/srv/nexus-storage', '/home/service'],
+    sensitiveLiterals: [root, '/srv/nexus-storage', '/home/service', ...extraSensitiveLiterals],
     isLatched: () => latched,
     // Records only: the production latch also flips readiness, which the in-flight latch tests cover.
     latch: (reason) => {
@@ -177,6 +182,15 @@ describe('provenance', () => {
     const result = await call('semantic_search', { query: 'q' });
     expect(result.structuredContent?.['results']).toHaveLength(1);
     expect(latches).toEqual([]);
+  });
+
+  it('does not reuse an approved line to validate duplicate chunk lines', async () => {
+    base.semantic_search = ok({
+      results: [{ chunk: chunk('src/b.ts', 'export const b = 2;\nexport const b = 2;', 1, 1), score: 1, source: 'semantic' }],
+    });
+    const result = await call('semantic_search', { query: 'q' });
+    expect(result.structuredContent?.['results']).toEqual([]);
+    expect(latches).toContain('INDEX_MISMATCH');
   });
 
   it('search items for ineligible paths are dropped without a latch', async () => {
@@ -333,6 +347,20 @@ describe('output scan and limits', () => {
     expect(codeOf(await call('get_file_outline', { filePath: 'src/b.ts' }))).toBe('REMOTE_INTERNAL');
   });
 
+  it('detects sensitive literals containing JSON-escaped characters', async () => {
+    const sensitivePath = '/srv/nexus"storage\\private';
+    base.get_file_outline = ok({ status: 'ok', filePath: 'src/b.ts', note: sensitivePath });
+    const result = (await build({}, undefined, [sensitivePath])).get_file_outline({ filePath: 'src/b.ts' });
+    expect(codeOf(await result)).toBe('REMOTE_INTERNAL');
+  });
+
+  it('rejects sensitive literals in nested response property names', async () => {
+    base.get_file_outline = ok({
+      status: 'ok', filePath: 'src/b.ts', items: [{ '/srv/nexus-storage/metadata.db': true }],
+    });
+    expect(codeOf(await call('get_file_outline', { filePath: 'src/b.ts' }))).toBe('REMOTE_INTERNAL');
+  });
+
   it('absolute filePath → REMOTE_INTERNAL', async () => {
     base.get_file_outline = ok({ status: 'ok', filePath: 'src/b.ts', items: [{ path: '/opt/other/file.ts' }] });
     expect(codeOf(await call('get_file_outline', { filePath: 'src/b.ts' }))).toBe('REMOTE_INTERNAL');
@@ -353,6 +381,37 @@ describe('output scan and limits', () => {
 });
 
 describe('timeouts and latch', () => {
+  it('keeps the slot retained while path verification is in flight', async () => {
+    base.get_context = ok({ filePath: 'src/b.ts', content: 'export const b = 2;', startLine: 1, endLine: 1 });
+    const gate = createSlotGate({ maxConcurrentRequests: 1, perPrincipalConcurrency: 1 });
+    const slot = gate.acquire('a') as Slot;
+    let notifyVerifyStarted: () => void = () => undefined;
+    const verifyStarted = new Promise<void>((resolve) => {
+      notifyVerifyStarted = resolve;
+    });
+    let finishVerify: () => void = () => undefined;
+    const verifyGate = new Promise<void>((resolve) => {
+      finishVerify = resolve;
+    });
+    const handlers = await build({}, (boundary) => {
+      const verify = boundary.verify.bind(boundary);
+      vi.spyOn(boundary, 'verify').mockImplementation(async (key) => {
+        notifyVerifyStarted();
+        await verifyGate;
+        return verify(key);
+      });
+    });
+
+    const request = runWithSlot(slot, () => handlers.get_context({ filePath: 'src/b.ts' }));
+    await verifyStarted;
+    slot.release();
+    expect(gate.acquire('b')).toBe('global_full');
+
+    finishVerify();
+    expect((await request).isError).toBeUndefined();
+    expect(typeof gate.acquire('b')).toBe('object');
+  });
+
   it('timeout returns REMOTE_UNAVAILABLE and keeps the slot retained until base settles', async () => {
     let settle: () => void = () => undefined;
     let seenSignal: AbortSignal | undefined;

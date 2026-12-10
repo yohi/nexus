@@ -131,6 +131,10 @@ const writeResponse = async (res: ServerResponse, response: Response): Promise<b
     for (;;) {
       const { done, value } = await reader.read();
       if (done || closed) break;
+      if (res.destroyed) {
+        await reader.cancel().catch(() => undefined);
+        return false;
+      }
       if (!res.write(value)) {
         await new Promise<void>((resolve) => {
           const resume = (): void => {
@@ -140,7 +144,12 @@ const writeResponse = async (res: ServerResponse, response: Response): Promise<b
           };
           res.once('drain', resume);
           res.once('close', resume);
+          if (closed || res.destroyed) resume();
         });
+        if (closed || res.destroyed) {
+          await reader.cancel().catch(() => undefined);
+          return false;
+        }
       }
     }
     if (closed) return false;

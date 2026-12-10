@@ -223,6 +223,46 @@ describe('remote listener', () => {
     expect((await send()).status).toBe(200);
   });
 
+  it('releases a slot when the client disconnected before response streaming starts', async () => {
+    let markStarted: () => void = () => undefined;
+    const started = new Promise<void>((resolve) => { markStarted = resolve; });
+    let releaseResponse: () => void = () => undefined;
+    const waitForResponse = new Promise<void>((resolve) => { releaseResponse = resolve; });
+    const slow: FetchLikeHandler = {
+      fetch: async () => {
+        markStarted();
+        await waitForResponse;
+        return new Response(new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{}'));
+            controller.close();
+          },
+        }));
+      },
+    };
+    await start({
+      slots: createSlotGate({ maxConcurrentRequests: 1, perPrincipalConcurrency: 1 }),
+      handlerFor: () => slow,
+    });
+
+    const request = httpRequest({
+      host: '127.0.0.1',
+      port: handle?.port(),
+      method: 'POST',
+      path: '/w/markview/mcp',
+      headers: { host: EXTERNAL, ...MCP_HEADERS, authorization: `Bearer ${TOKEN}` },
+    });
+    request.on('error', () => undefined);
+    request.end(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }));
+    await started;
+    request.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    releaseResponse();
+
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect((await send()).status).toBe(200);
+  });
+
   it('405 with allow: POST, 404 unknown path, 406 bad Accept', async () => {
     await start();
     const get = await send({ method: 'GET' });

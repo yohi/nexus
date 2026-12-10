@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -14,6 +14,8 @@ import {
   remoteRuntimeDir,
 } from '../../../../src/server/remote/runtime-config.js';
 import { DEFAULT_REMOTE_LIMITS } from '../../../../src/server/remote/types.js';
+import { inspectStorageOwnership } from '../../../../src/server/storage-ownership/preflight.js';
+import { resolveStorageOwnershipTargets } from '../../../../src/server/storage-ownership/targets.js';
 import type { Config } from '../../../../src/types/index.js';
 import { createRepo, git } from './git-fixture.js';
 
@@ -103,7 +105,17 @@ describe('ensureStorageBinding', () => {
   it('creates the marker for a new storage root and accepts it on restart', async () => {
     await ensureStorageBinding(storageRoot, binding);
     expect(JSON.parse(await readFile(path.join(storageRoot, 'remote-binding.json'), 'utf8'))).toEqual({ schemaVersion: 1, ...binding });
+    expect(await readdir(storageRoot)).toEqual(['remote-binding.json']);
     await expect(ensureStorageBinding(storageRoot, binding)).resolves.toBeUndefined();
+  });
+
+  it('keeps the binding marker outside the writer-admitted runtime storage', async () => {
+    await ensureStorageBinding(storageRoot, binding);
+    const config = applyRemoteOverrides(await loaded(), remote(), []);
+    const preflight = await inspectStorageOwnership(await resolveStorageOwnershipTargets(config));
+
+    expect(config.storage.rootDir).toBe(path.join(storageRoot, 'runtime'));
+    expect(preflight.disposition).toBe('unclaimed-clean');
   });
 
   it('refuses storage bound to another commit or workspace and never deletes it', async () => {

@@ -83,6 +83,7 @@ const chunkMatchesLines = (lines: readonly string[], content: string, start: num
   for (const wanted of content.split('\n').map((line) => line.trim()).filter((line) => line.length > 0)) {
     while (index < range.length && !(range[index] ?? '').includes(wanted)) index += 1;
     if (index >= range.length) return false;
+    index += 1;
   }
   return true;
 };
@@ -316,52 +317,63 @@ export function createRemoteToolHandlers(opts: RemoteToolHandlerOptions): Record
     );
   };
   const literals = opts.sensitiveLiterals.filter((literal) => literal.length > 0);
+  const hasSensitiveLiteral = (node: unknown): boolean => {
+    if (typeof node === 'string') return literals.some((literal) => node.includes(literal));
+    if (Array.isArray(node)) return node.some(hasSensitiveLiteral);
+    if (!isRecord(node)) return false;
+    return Object.entries(node).some(([key, value]) => hasSensitiveLiteral(key) || hasSensitiveLiteral(value));
+  };
 
   const handle = async (name: RemoteToolName, rawArgs: unknown, extra?: ToolHandlerExtras): Promise<NexusToolCallResult> => {
-    if (opts.isLatched()) return remoteErrorResult('REMOTE_UNAVAILABLE');
-    let args: Json = isRecord(rawArgs) ? rawArgs : {};
-    if ((name === 'semantic_search' || name === 'hybrid_search') && args.topK === undefined) {
-      args = { ...args, topK: Math.min(DEFAULT_SEARCH_TOP_K, limits.maxTopK) };
-    } else if (name === 'grep_search' && args.maxResults === undefined) {
-      args = { ...args, maxResults: Math.min(DEFAULT_GREP_MAX_RESULTS, limits.maxResults) };
-    }
-    if (PATH_TOOLS.has(name)) {
-      const key = typeof args.filePath === 'string' ? boundary.normalize(args.filePath) : null;
-      if (key === null) return remoteErrorResult('REMOTE_NOT_FOUND');
-      if ((await boundary.verify(key)) !== 'ok') return remoteErrorResult('REMOTE_UNAVAILABLE');
-      args = { ...args, filePath: key };
-    }
-
-    const outcome = await invokeBase(name, args, extra);
-    if (outcome.kind === 'timeout') return remoteErrorResult('REMOTE_UNAVAILABLE');
-    if (outcome.kind === 'thrown') return remoteErrorResult('REMOTE_INTERNAL');
-    const { result } = outcome;
-    const content = result.structuredContent;
-    if (result.isError === true) {
-      const message = content?.['message'];
-      return remoteErrorResult(mapBaseError(typeof message === 'string' ? classifyErrorMessage(message) : 'NEXUS_INTERNAL_ERROR'));
-    }
-    if (content === undefined) return remoteErrorResult('REMOTE_INTERNAL');
-
-    let projected: Projection;
+    const slot = currentSlot();
+    slot?.retain();
     try {
-      projected = await projections[name](content, args);
-    } catch {
-      return remoteErrorResult('REMOTE_INTERNAL');
-    }
-    if (typeof projected === 'string') return remoteErrorResult(projected);
+      if (opts.isLatched()) return remoteErrorResult('REMOTE_UNAVAILABLE');
+      let args: Json = isRecord(rawArgs) ? rawArgs : {};
+      if ((name === 'semantic_search' || name === 'hybrid_search') && args.topK === undefined) {
+        args = { ...args, topK: Math.min(DEFAULT_SEARCH_TOP_K, limits.maxTopK) };
+      } else if (name === 'grep_search' && args.maxResults === undefined) {
+        args = { ...args, maxResults: Math.min(DEFAULT_GREP_MAX_RESULTS, limits.maxResults) };
+      }
+      if (PATH_TOOLS.has(name)) {
+        const key = typeof args.filePath === 'string' ? boundary.normalize(args.filePath) : null;
+        if (key === null) return remoteErrorResult('REMOTE_NOT_FOUND');
+        if ((await boundary.verify(key)) !== 'ok') return remoteErrorResult('REMOTE_UNAVAILABLE');
+        args = { ...args, filePath: key };
+      }
 
-    const serialised = JSON.stringify(projected);
-    if (literals.some((literal) => serialised.includes(literal)) || hasAbsolutePathField(projected)) {
-      return remoteErrorResult('REMOTE_INTERNAL');
+      const outcome = await invokeBase(name, args, extra);
+      if (outcome.kind === 'timeout') return remoteErrorResult('REMOTE_UNAVAILABLE');
+      if (outcome.kind === 'thrown') return remoteErrorResult('REMOTE_INTERNAL');
+      const { result } = outcome;
+      const content = result.structuredContent;
+      if (result.isError === true) {
+        const message = content?.['message'];
+        return remoteErrorResult(mapBaseError(typeof message === 'string' ? classifyErrorMessage(message) : 'NEXUS_INTERNAL_ERROR'));
+      }
+      if (content === undefined) return remoteErrorResult('REMOTE_INTERNAL');
+
+      let projected: Projection;
+      try {
+        projected = await projections[name](content, args);
+      } catch {
+        return remoteErrorResult('REMOTE_INTERNAL');
+      }
+      if (typeof projected === 'string') return remoteErrorResult(projected);
+
+      if (hasSensitiveLiteral(projected) || hasAbsolutePathField(projected)) {
+        return remoteErrorResult('REMOTE_INTERNAL');
+      }
+      if (opts.isLatched()) return remoteErrorResult('REMOTE_UNAVAILABLE');
+      const final = toolResult(projected);
+      if (final.isError === true) return remoteErrorResult('REMOTE_INTERNAL');
+      if (Buffer.byteLength(JSON.stringify(final), 'utf8') > limits.maxResponseBytes) {
+        return remoteErrorResult('REMOTE_INVALID_ARGUMENT');
+      }
+      return final;
+    } finally {
+      slot?.release();
     }
-    if (opts.isLatched()) return remoteErrorResult('REMOTE_UNAVAILABLE');
-    const final = toolResult(projected);
-    if (final.isError === true) return remoteErrorResult('REMOTE_INTERNAL');
-    if (Buffer.byteLength(JSON.stringify(final), 'utf8') > limits.maxResponseBytes) {
-      return remoteErrorResult('REMOTE_INVALID_ARGUMENT');
-    }
-    return final;
   };
 
   return Object.fromEntries(

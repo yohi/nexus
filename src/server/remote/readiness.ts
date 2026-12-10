@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import { computeBytesHash } from '../../indexer/hash.js';
+import { computeStringHash } from '../../indexer/hash.js';
+import { decodeUtf8 } from '../../structured/hash.js';
 import type { RuntimeDiagnostics } from '../runtime/assembly-types.js';
 import type { SourceBoundary } from './source-boundary.js';
 import type { ReadinessReason } from './types.js';
@@ -83,7 +84,7 @@ export async function checkIndexConsistency(
 ): Promise<'ok' | 'mismatch'> {
   for (const file of files) {
     const bytes = await boundary.verifiedBytes(file.path);
-    if (bytes === null || (await computeBytesHash(bytes)) !== file.hash) return 'mismatch';
+    if (bytes === null || (await computeStringHash(decodeUtf8(bytes))) !== file.hash) return 'mismatch';
   }
   return 'ok';
 }

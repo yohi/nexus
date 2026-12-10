@@ -196,6 +196,8 @@ describe('runServeRemoteCli', () => {
     await start(h);
     const [config] = vi.mocked(h.deps.createRuntimeAssembly as (c: Config, d?: RuntimeAssemblyDependencies) => Promise<unknown>).mock.calls[0] ?? [];
     expect(config?.storage.rootDir).toBe(`${STORAGE}/runtime`);
+    expect(config?.storage.metadataDbPath).toBe(`${STORAGE}/runtime/metadata.db`);
+    expect(config?.storage.vectorDbPath).toBe(`${STORAGE}/runtime/vectors`);
     expect(config?.lsp.enabled).toBe(false);
     expect(config?.watcher.ignorePaths).toContain('secret.log');
     expect(config?.http?.maxTopK).toBe(DEFAULT_REMOTE_LIMITS.maxTopK);
