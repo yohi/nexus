@@ -268,6 +268,26 @@ owner-only ACL checks are not implemented, so LSP stays `unavailable`.
   `LSP_REQUEST_TIMEOUT`. This bound covers one cold start plus one request
   ahead of it. Different worktrees are independent.
 
+### Server-originated protocol requests and version assurance
+
+The read-only protocol client uses default deny for server-originated requests. The [protocol implementation](../src/lsp/protocol-client.ts) registers handlers before listening; the process manager owns the approved child lifetime, not a second protocol connection.
+
+| Server request | Client response |
+| --- | --- |
+| workspace/configuration | One null per requested item (empty array for malformed/missing items); no environment, settings or secrets |
+| workspace/workspaceFolders | One folder for the canonical runtime worktree URI and its name |
+| workspace/applyEdit | applied: false, failureReason: Nexus LSP is read-only; no edit |
+| window/showDocument | success: false; no launch |
+| window/showMessageRequest | null; no UI/action |
+| client/registerCapability, client/unregisterCapability, window/workDoneProgress/create | JSON-RPC MethodNotFound (-32601), fixed message |
+| Unknown or unadvertised requests | JSON-RPC MethodNotFound (-32601) |
+
+Server diagnostics, log/show-message notifications, other application notifications and unhandled progress are consumed without application side effects. The client never executes commands or mutates source on the server's behalf. This is a protocol boundary, not an OS sandbox for the server process.
+
+The [trust policy](../src/lsp/trust-policy.ts) resolves the Owner-approved canonical worktree, executable bytes/digest, arguments and pinned serverVersion before spawn. It never executes an unapproved binary to query its version and never probes via --version. The [manager](../src/lsp/process-manager.ts) passes the approved version unchanged into initialization. A reported serverInfo.version must exactly match the Owner-approved value, including type; explicit mismatch or malformed version value yields unavailable / LSP_EXECUTABLE_NOT_APPROVED and child/session cleanup, without reflecting the untrusted reported value or allowing navigation. A malformed serverInfo object is instead a protocol error. Omission of serverInfo or its version is allowed, not proof of runtime version. All cases still require valid initialize capabilities, UTF-16 position encoding (the default when omitted), supported Full/Incremental document synchronization (explicit openClose for options form), and the advertised navigation capability. No independent runtime version attestation is performed.
+
+The approved version is an Owner assertion bound to the approved executable, not a transitive package integrity proof. The existing security limitations below apply. [#354](https://github.com/yohi/nexus/issues/354) tracks real-server and strict no-npm/ATA verification; recorded results remain NOT_RUN without the approved executable/environment. Stub/protocol tests do not substitute for that evidence.
+
 ### Security limitations and residual risks
 
 - **An LSP server is not a sandbox.** It runs with your user's permissions,

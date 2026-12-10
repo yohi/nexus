@@ -105,7 +105,7 @@ or compatibility-version change; the cache cannot discover remote model changes.
 
 #### Opt-in shared immutable embedding cache
 
-The repository-scoped L3 tier (#300, released in v2.12.0) is disabled by default and never shares mutable indexes, metadata, DLQ or structured state. It uses the same compatibility/content identity as local caches. Shared hits must be persisted to the local L2 before registering in L1; publication follows successful local persistence. Shared-store failure degrades to local caches/provider, not a cross-workspace fallback. The store is insert-only for immutable vectors, with bounded capacity/GC and isolation checks. Configuration and status codes are in [embedding configuration](docs/configuration/embedding.md) and [MCP reference](docs/mcp-tools.md#index-state). Managed Remote forces this tier off. See [investigation evidence](docs/observability/investigations/300-shared-embedding-cache/README.md) for measured scope and limitations; default enablement and live-provider performance are not established.
+The repository-scoped L3 tier (#300) is disabled by default and shares only compatible immutable vectors, not mutable worktree state. The [shared embedding cache technical contract](docs/shared-embedding-cache.md) owns scope admission, storage safety, publication, pipeline ordering, capacity and verification limits. The compatibility identity above remains authoritative; see [embedding configuration](docs/configuration/embedding.md) for settings/defaults and §15 for Managed Remote exclusions.
 
 ### 4.4 Full rebuild commit protocol and crash recovery
 

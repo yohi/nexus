@@ -101,16 +101,26 @@ Before pushing the Bitbucket mirror, the workflow:
 3. checks out that GitHub Release;
 4. checks out helper scripts from the default branch;
 5. uses Node.js 24;
-6. runs `npm ci`;
+6. installs locked dependencies with `npm ci --ignore-scripts` and explicitly rebuilds the required native packages;
 7. runs `npm run lint` and `npm run test`;
 8. runs `scripts/stage-plugin-dist.sh dist-staging`;
-9. copies the staged mirror and confirms it can install dependencies and build independently;
-10. validates the staged Claude Code plugin manifest;
+9. copies the staged mirror, uses its lockfile with lifecycle scripts disabled and the same bounded rebuild allowlist, and confirms it builds independently;
+10. installs the separately locked CI validator and validates the staged Claude Code plugin manifest using its local executable;
 11. pushes the staged source mirror to Bitbucket `main`;
 12. pushes the release tag when it is not already present;
 13. optionally updates the marketplace catalog.
 
 If Bitbucket is already at the latest release tag, the workflow exits without redeploying.
+
+## Dependency installation and supply-chain boundary
+
+The [deployment workflow](../.github/workflows/deploy-plugin-to-bitbucket.yml) checks out the release tag as the source to lint, test, stage and distribute. It then checks out default-branch helpers separately under .github-scripts (in that order so release checkout cleanup cannot remove the helpers). Product source, its package manifest/lockfile and staging script belong to the release; marketplace update helper and validator installation belong to the default-branch checkout. This is intentionally two identities, not a claim that the release tag pins every CI helper.
+
+Both the release checkout and independent staged-mirror verification use npm ci --ignore-scripts with the committed project lockfile, followed by npm rebuild --foreground-scripts for explicitly listed required native/build dependencies only. This preserves reproducibility and avoids broad automatic dependency lifecycle execution while allowing SQLite, build and parser dependencies to function. The exact allowlist is the workflow's authority; do not replace it with unrestricted rebuild or unlocked npm install. The staged copy is built and its CLI artifact checked before pushing the separate source mirror.
+
+The CI-only Claude Code validator has an independent [manifest](../.github/claude-code-validator/package.json) and [lockfile](../.github/claude-code-validator/package-lock.json) in the helper checkout. Install with npm ci --prefix .github-scripts/.github/claude-code-validator --ignore-scripts --no-audit --no-fund, rebuild only the explicitly named validator dependency, then invoke the installed .bin/claude plugin validate ./verify-build --strict. Do not use on-demand npx acquisition: a version in an npx command alone does not lock the dependency graph. The manifest/lockfile and workflow own exact versions and rebuild selection, not this guide.
+
+The [staging script](../scripts/stage-plugin-dist.sh) copies the release's required source/manifests and Skill; it does not copy .github-scripts, validator manifests, node_modules or CI configuration. Marketplace users therefore do not install the CI validator from the mirror. These measures reduce supply-chain exposure; explicitly rebuilt scripts still execute code and lockfiles do not prove dependencies benign. This describes the manual workflow, not authorization to run it.
 
 ## Source mirror contents
 
@@ -144,7 +154,7 @@ Node.js 24 or later and the native build toolchain required by dependencies must
 | --- | --- |
 | `BITBUCKET_API_TOKEN not set` | Configure the GitHub Actions secret for repository write access. |
 | `No releases found` | Create the intended GitHub Release before running deployment. |
-| Build fails in the staged mirror | Run `npm ci` and `npm run build` from a clean checkout and inspect the staging script. |
+| Build fails in the staged mirror | Reproduce the workflow's locked script-disabled install, explicit rebuild allowlist and build from a clean staged copy; inspect the staging script. |
 | Plugin does not appear in the marketplace | Confirm the marketplace update credential/configuration and inspect the catalog entry. |
 | `terminal prompts disabled` while cloning Bitbucket | Configure non-interactive SSH or credential-helper access for the private repository. |
 | Claude Code install cannot clone the source | Verify SSH access to `bitbucket.org` and the marketplace entry's source URL. |
