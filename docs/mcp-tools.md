@@ -295,7 +295,7 @@ owner-only ACL checks are not implemented, so LSP stays `unavailable`.
 
 ## Index State
 
-`index_status` accepts an empty object. Initial full indexing can run in the background while tools are available. Treat initial indexing as successfully completed only when `indexStats.lastIndexedAt` is non-null and `pipelineProgress.lastError` is absent. A `running` pipeline means search is available but may be incomplete. `structuredIndex` reports schema/generation state and rebuild requirements.
+In local modes, `index_status` accepts an empty object. Initial full indexing can run in the background while tools are available. Treat initial indexing as successfully completed only when `indexStats.lastIndexedAt` is non-null and `pipelineProgress.lastError` is absent. A `running` pipeline means search is available but may be incomplete. `structuredIndex` reports schema/generation state and rebuild requirements.
 
 `sharedEmbeddingCache` reports the opt-in shared embedding cache across Git
 worktrees as `{ state, reason? }`. `state` is `disabled`, `inactive`, `active`,
@@ -339,7 +339,7 @@ reported explicitly rather than being treated as a skipped structured tool.
 
 `nexus serve-remote` (see [SPEC.md §15](../SPEC.md#15-managed-remote-pilot)) exposes only a read-only subset of the tools above: `semantic_search`, `grep_search`, `hybrid_search`, `get_context`, `get_file_outline`, `get_symbol_source`, `get_symbol_context` and `index_status`, further narrowed by each token's `tools`. `reindex` and the LSP navigation tools are not registered for remote clients.
 
-Remote responses differ from local ones:
+Remote requests are gated on readiness; a local background-indexing status does not imply remote search availability. See the [operator contract](remote/eternal-integration-contract.md#health-and-readiness). Remote responses differ from local ones:
 
 - Paths are workspace-relative, and only files in the approved commit's tree that pass the denied-path rules (`.git`, `.nexus`, `.nexus.json`, `.env`, `.env.*`; symlinks and non-regular files are not in the eligible tree) are returned.
 - Result items keep only documented fields; `index_status` returns a projection without file names, error messages or plugin internals.

@@ -1,5 +1,10 @@
 # Embedding Autotune（実験的）
 
+[English](autotune.md)
+
+> [!NOTE]
+> この文書は [English version](autotune.md) の日本語訳です。内容に差異がある場合は英語版を正とします。
+
 `nexus autotune` はローカルOllamaのCPU推論を合成入力で測り、現行モデルを変えずにThreadsの候補を提示します。実行時にモデルのロードやCPU・メモリ負荷が発生します。通常のNexus起動時には実行されません。既存のIndexやEmbedding Cacheは開かず、設定ファイルは読み取りますが、変更・保存しません。
 
 ## 対応環境と準備

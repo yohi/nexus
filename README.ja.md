@@ -1,18 +1,21 @@
 # Nexus
 
-Embedding設定の測定については [Autotune利用手順](docs/autotune-ja.md) を参照してください。
-
 [English](README.md)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
+> [!NOTE]
+> この文書は [English version](README.md) の日本語訳です。内容に差異がある場合は英語版を正とします。
+
+[![CI](https://github.com/yohi/nexus/actions/workflows/ci.yml/badge.svg)](https://github.com/yohi/nexus/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/yohi/nexus)](https://github.com/yohi/nexus/releases)
 [![MCP](https://img.shields.io/badge/MCP-Supported-green.svg)](https://modelcontextprotocol.io/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
-**高速で根拠のあるコード検索と正確なシンボル取得を提供する、ローカルファーストの MCP コードインデックスです。**
+**高速で根拠のあるコード検索と正確なシンボル取得を提供する、ローカルファースト・リモート対応の MCP コードインデックスです。**
 
-Nexus は、大規模なコードベースを AI エージェントが毎回ファイル全体を読み込まずに調査できるようにします。semantic search、ripgrep、AST ベースのインデックス、正確なシンボル取得、範囲を絞ったコンテキスト取得を 1 つのローカル MCP サーバーとして提供します。
+Nexus は、大規模なコードベースを AI エージェントが毎回ファイル全体を読み込まずに調査できるようにします。semantic search、ripgrep、AST ベースのインデックス、正確なシンボル取得、範囲を絞ったコンテキスト取得を Standalone stdio、Managed Local HTTP、明示的に設定した Managed Remote Pilot で提供します。
 
 > [!IMPORTANT]
-> **v2 には破壊的変更があります。** MCP ツール契約、CLI オプション、設定キーが v1 から変更されています。移行時は現在の [MCP ツールリファレンス](docs/mcp-tools.md) と [設定リファレンス](docs/configuration.md) を参照してください。
+> **v3 では Managed Remote Pilot を追加しました。** 既存のローカルモードを維持し、Remote は明示的に有効化するプライベートネットワーク限定・読み取り専用・承認済み Commit 固定の機能です。本番運用や公開 MCP endpoint を保証するものではありません。v1 から移行する場合は従来の v2 の破壊的変更に注意し、[MCP ツールリファレンス](docs/mcp-tools.md) と [設定リファレンス](docs/configuration.md) を参照してください。
 
 ## Quick Start
 
@@ -36,13 +39,13 @@ node dist/bin/nexus.js
 
 公開パッケージ `@yohi/nexus` は GitHub Packages を使用するため、registry と認証の設定が必要です。Package Usage は [Setup](docs/setup.md) を参照してください。
 
-デフォルトでは、プロジェクトローカルのインデックスデータを `<projectRoot>/.nexus` に保存します。
+ローカルモードではデフォルトで、プロジェクトローカルのインデックスデータを `<projectRoot>/.nexus` に保存します。
 
 ### インデックスを確認
 
 MCP クライアントを [Setup](docs/setup.md) にあるモード別のコマンドへ接続し、`index_status` を呼び出します。
 
-利用可能なインデックスでは `indexStats.lastIndexedAt` が non-null で、`pipelineProgress.lastError` がありません。初回インデックスはバックグラウンドで進み、処理中でも検索できますが結果が不完全な場合があります。
+ローカルモードで利用可能なインデックスでは `indexStats.lastIndexedAt` が non-null で、`pipelineProgress.lastError` がありません。初回インデックスはバックグラウンドで進み、処理中でも検索できますが結果が不完全な場合があります。
 
 クライアント別設定と Source Build / Package Usage の選択は [Setup](docs/setup.md) を参照してください。
 
@@ -55,6 +58,9 @@ MCP クライアントを [Setup](docs/setup.md) にあるモード別のコマ�
 - **Local-first operation** — Ollama 利用時は source-derived embedding data をホスト内に保持可能。外部 embedding provider を設定した場合は source-derived text がそのサービスへ送信される場合があります。
 - **Observability** — Prometheus metrics と multi-process dashboard/aggregator
 - **HTTP bridge / server modes** — stdio client から project-scoped local HTTP server へ接続可能
+- **Worktree isolation / shared embeddings** — 独立した可変 Index と、兄弟 Worktree 間での互換性がある不変ベクトルの任意再利用
+- **Live TS/JS navigation** — 信頼・承認済み Server が必要な opt-in LSP Tool
+- **Managed Remote (pilot)** — Scope 付き Bearer 認証・承認 Commit 固定・Private HTTPS による読み取り専用検索
 
 ## Agent Setup
 
@@ -105,6 +111,10 @@ nexus http-bridge
 
 project-scoped local HTTP server を検出または起動し、stdio JSON-RPC を Streamable HTTP endpoint へ転送します。
 
+### Managed Remote Pilot への接続
+
+Operator は [Eternal 連携契約](docs/remote/eternal-integration-contract.md) に従い `nexus serve-remote --config <path>` をデプロイします。Client は承認された Private HTTPS の `/w/<workspaceId>/mcp` に Bearer Token で接続します。既存の Local HTTP Server を公開しないでください。デプロイ・Client 互換性・実際の公開は別途承認と確認が必要です。
+
 ### Dashboard
 
 ```bash
@@ -135,7 +145,7 @@ graph TD
 
 ## Configuration
 
-Nexus は `.nexus.json` を読み込み、対応する設定は環境変数で override できます。代表例:
+ローカルモードの Nexus は `.nexus.json` を読み込み、対応する設定は環境変数で override できます。代表例:
 
 | Setting | Purpose |
 | --- | --- |
@@ -144,7 +154,7 @@ Nexus は `.nexus.json` を読み込み、対応する設定は環境変数で o
 | `NEXUS_WATCHER_IGNORE_PATHS` / `watcher.ignorePaths` | watcher/index の追加除外 |
 | `NEXUS_PACKAGE_MODE` / `packageMode` | package distribution 制約 |
 
-完全な設定契約は [Configuration](docs/configuration.md) を参照してください。
+Managed Remote は Operator 管理の外部設定を使用し、`NEXUS_*` 環境変数を拒否します。[Remote 契約](docs/remote/eternal-integration-contract.md) を参照してください。完全な設定契約は [Configuration](docs/configuration.md) を参照してください。
 
 ## Documentation
 
@@ -155,11 +165,15 @@ Nexus は `.nexus.json` を読み込み、対応する設定は環境変数で o
 | Code-search agent workflow | [skills/code-search/SKILL.md](skills/code-search/SKILL.md) |
 | MCP tools / inputs / outputs / statuses | [docs/mcp-tools.md](docs/mcp-tools.md) |
 | Installation / client setup | [docs/setup.md](docs/setup.md) |
+| Managed Remote 設定・デプロイ契約 | [Eternal Integration](docs/remote/eternal-integration-contract.md) |
+| Remote ファイルシステム準備 | [Remote deployment](docs/remote-deployment.md) |
+| Embedding チューニング | [Autotune利用手順](docs/autotune.ja.md) |
 | Runtime configuration | [docs/configuration.md](docs/configuration.md) |
 | Distribution / operator workflow | [docs/distribution.md](docs/distribution.md) |
 | Metrics / dashboards | [docs/observability/README.md](docs/observability/README.md) |
 | 将来計画 | [ROADMAP.md](ROADMAP.md) |
 | Release history | [CHANGELOG.md](CHANGELOG.md) |
+| 過去の設計判断・検証証跡 | [Development history](docs/development-history.md) |
 
 ## Development
 

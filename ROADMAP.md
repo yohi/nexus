@@ -1,72 +1,41 @@
 # Nexus Roadmap
 
-This document is the canonical source for Nexus **future target state and planned work**. It is not the source of truth for current runtime behavior.
+Future target state and planned work, not the authority for current runtime behavior. See [SPEC.md](SPEC.md), [CHANGELOG.md](CHANGELOG.md) and the current issue-level status in [#340](https://github.com/yohi/nexus/issues/340).
 
-For current architecture invariants and compatibility contracts, see [SPEC.md](SPEC.md). For released work, see [CHANGELOG.md](CHANGELOG.md).
+## Implemented foundation (v3.0.0)
 
-## Status
+- Standalone stdio and managed local Streamable HTTP; independent worktree storage and writer admission.
+- Semantic, grep and hybrid retrieval, structured symbol retrieval, opt-in trusted TS/JS LSP navigation.
+- Local metrics/dashboard/aggregator, embedding autotune and opt-in repository-scoped immutable embedding cache.
+- Managed Remote pilot: separate authenticated read-only single-workspace service at an approved commit. [Released contract](docs/remote/eternal-integration-contract.md). Implementation #389 closed; actual deployment and cost eligibility remain unverified.
 
-- **Implemented** — available in the current implementation; current behavior is documented elsewhere.
-- **Partial** — some target behavior exists, but the roadmap target is not complete.
-- **Planned** — future target; do not treat it as current product behavior.
+## Active operational integration
 
-## Implemented foundation
+[**Eternal #2**](https://github.com/yohi/eternal/issues/2) consumes the pinned upstream deployment contract. [#392](https://github.com/yohi/nexus/issues/392) tracks pre-rollout evidence and accepted design limitations. Keep the existing Eternal first-service decision (ChronosGraph) unless the Owner changes it. Do not bypass local loopback or automatically deploy on releases.
 
-The following roadmap foundations are already present in the current product and are therefore described normatively in [SPEC.md](SPEC.md):
+## Next product work
 
-- MCP v2 tool contracts and local Streamable HTTP transport
-- loopback-only local HTTP server constraints
-- local HTTP bridge / managed project server
-- project-local indexing and search
-- semantic, grep, and hybrid search
-- structured symbol retrieval with stable symbol identity
-- package mode and current Bedrock packaging constraints
-- metrics, dashboard, and aggregator support
+- [#286](https://github.com/yohi/nexus/issues/286): P1 canonical current-project index health visualization, within the broader [#321](https://github.com/yohi/nexus/issues/321) dashboard requirements. No new state machine, reindex button, remote monitoring, project switcher or automatic scope expansion.
+- [#391](https://github.com/yohi/nexus/issues/391): independent P2 intermittent writer-lease-loss investigation; preserve fail-closed guarantees.
+- [#354](https://github.com/yohi/nexus/issues/354): independent approved real TS/JS server verification. Real-server evidence remains distinct from stub/contract tests.
+- [#393](https://github.com/yohi/nexus/issues/393): P3 local E2E environment investigation.
 
-## Planned: remote/cloud HTTP access
+## Conditional future work
 
-Target: allow authorized AI clients to use a remote Nexus service without exposing the local-only server model directly.
+| Topic | Gate |
+| --- | --- |
+| [#301](https://github.com/yohi/nexus/issues/301) indexed text-search optimization | Representative measured latency and correctness evidence |
+| [#303](https://github.com/yohi/nexus/issues/303) multi-runtime resources | Actual scaling/resource measurements |
+| [#81](https://github.com/yohi/nexus/issues/81) Global Manager | Concrete bottleneck and explicit routing/ownership design; not a pilot dependency |
+| Shared embedding cache default enablement | Separate Owner decision and required correctness/real-use evidence |
+| Remote LSP, OAuth, working-tree and multi-workspace access | Separate authorization and demonstrated need |
 
-The planned remote service must define explicit authentication/authorization, request isolation, rate/abuse controls, storage ownership, and an externally supported transport contract. Local HTTP v2 remains loopback-only unless and until a separate remote architecture is implemented.
+[#330](https://github.com/yohi/nexus/issues/330) remains a separate routing/custodian matter.
 
-## Planned: Sync Agent
+## Historical cloud proposals
 
-Target: introduce a `nexus sync`-style workflow that synchronizes project/index state to the remote service.
+The previous roadmap proposed sync agents, D1/Vectorize/R2 storage adapters and a cloud-backed MCP service. They are **uncommitted future candidates**, not the v3 pilot architecture or active implementation tasks. Retain their original rationale in the [v3.0.0 roadmap snapshot](https://github.com/yohi/nexus/blob/fc695323a1ad2e5dfe547d9dfeb1bd17f5d8a535/ROADMAP.md). No automatic cloud adoption or public ingress is approved.
 
-The sync design must preserve deterministic revision identity, avoid exposing arbitrary host paths, and define retry/resume behavior. The current repository does not treat this planned sync flow as part of the local runtime contract.
+## Maintenance
 
-## Planned: cloud storage adapters
-
-The prior requirements identified Cloudflare-oriented storage candidates:
-
-- D1 for metadata
-- Vectorize for vector search
-- R2 for content/blob storage
-
-These are roadmap candidates, not current local storage behavior. Any implementation must preserve the logical contracts currently provided by SQLite/LanceDB/content access while making workspace/revision isolation explicit.
-
-## Planned: cloud MCP service
-
-Target: a remotely hosted MCP-facing service backed by the cloud storage/sync model.
-
-Before this can become current behavior, the project must define and implement:
-
-1. authentication and authorization;
-2. workspace/revision routing;
-3. remote content retrieval boundaries;
-4. storage lifecycle and garbage collection;
-5. observability and operator controls;
-6. compatibility/migration from the local-only model.
-
-## Planned: migration and coexistence
-
-A future remote architecture should coexist with the current local-first product during migration rather than silently changing local transport/security guarantees.
-
-Migration documentation must be added only when an implemented migration path exists. Until then, [SPEC.md](SPEC.md) remains authoritative for current local behavior.
-
-## Roadmap maintenance rules
-
-- Move an item out of **Planned** only when implementation and tests exist.
-- Update [SPEC.md](SPEC.md) first when an implemented roadmap item changes current normative behavior.
-- Record released changes in [CHANGELOG.md](CHANGELOG.md).
-- Do not duplicate complete MCP schemas, configuration catalogs, or runbooks in this roadmap.
+Update normative behavior in SPEC and detailed references when implementation changes; keep release history in CHANGELOG and current priorities in #340. Preserve historical decisions and fixed evidence via [development history](docs/development-history.md). No roadmap entry authorizes implementation or rollout.

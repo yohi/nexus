@@ -2,7 +2,7 @@
 
 This document is part of the canonical Nexus configuration reference. See [Configuration](../configuration.md) for resolution rules.
 
-## Project identity and metrics
+## Project identity and metrics (local modes)
 
 | Field | Default | Environment variable | Notes |
 | --- | --- | --- | --- |
@@ -34,3 +34,7 @@ When package mode is enabled:
 | `--idle-shutdown-ms <ms>` | `NEXUS_IDLE_SHUTDOWN_MS` | `0` | Delay before a managed server shuts down after active clients reach zero. `0` means immediate shutdown. |
 
 `--managed` and `--port 0 --managed` are hidden child-process options used internally by `nexus http-bridge`; normal users do not need to specify them.
+
+## Managed Remote pilot
+
+Remote mode is a separate `serve-remote` command. It rejects `NEXUS_*` environment variables, disables the metrics HTTP server and aggregator registration, and uses external operator-owned configuration. See the [Eternal integration contract](../remote/eternal-integration-contract.md) for the authoritative settings and restrictions. Do not apply the local package-mode or HTTP bridge configuration to it.

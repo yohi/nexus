@@ -12,10 +12,10 @@ Nexus is a local-first code indexing and retrieval service exposed through Model
 - AST-aware chunking and a structured symbol catalog;
 - exact symbol retrieval from the current working tree;
 - SQLite metadata and LanceDB vector storage;
-- stdio and local Streamable HTTP transport;
+- standalone stdio, managed local Streamable HTTP, and a separately authorized Managed Remote pilot ([§15](#15-managed-remote-pilot));
 - optional observability and aggregation services.
 
-The default storage root is project-local (`<projectRoot>/.nexus`).
+For local modes, the default storage root is project-local (`<projectRoot>/.nexus`). Managed Remote uses separate commit-bound storage as specified in §15.
 
 ## 2. Data and Provider Boundary
 
@@ -45,7 +45,7 @@ Runtime storage resources are shared within a runtime rather than recreated for 
 
 ### 4.1 Background initial indexing
 
-Normal server startup begins a full scan in the background when no completed usable index exists. Runtime initialization does not wait for the full scan before accepting tool requests.
+Normal local server startup begins a full scan in the background when no completed usable index exists. Runtime initialization does not wait for the full scan before accepting tool requests.
 
 `index_status` is the canonical public way to observe indexing state.
 
@@ -55,6 +55,8 @@ A completed usable index requires:
 - `pipelineProgress.lastError` to be absent.
 
 A stale but previously successful index is not automatically rebuilt solely because it is old.
+
+Managed Remote has a separate readiness gate: MCP requests are refused until the approved source and index are verified and settled; see §15 and the deployment contract. Local background-search availability does not apply to that mode.
 
 ### 4.2 Event queue and recovery
 
@@ -100,6 +102,10 @@ This cache contract does not migrate existing LanceDB search vectors when a mode
 changes: rebuild the index with the new configuration. A model ID or endpoint
 that is repointed to different weights also requires an explicit configuration
 or compatibility-version change; the cache cannot discover remote model changes.
+
+#### Opt-in shared immutable embedding cache
+
+The repository-scoped L3 tier (#300, released in v2.12.0) is disabled by default and never shares mutable indexes, metadata, DLQ or structured state. It uses the same compatibility/content identity as local caches. Shared hits must be persisted to the local L2 before registering in L1; publication follows successful local persistence. Shared-store failure degrades to local caches/provider, not a cross-workspace fallback. The store is insert-only for immutable vectors, with bounded capacity/GC and isolation checks. Configuration and status codes are in [embedding configuration](docs/configuration/embedding.md) and [MCP reference](docs/mcp-tools.md#index-state). Managed Remote forces this tier off. See [investigation evidence](docs/observability/investigations/300-shared-embedding-cache/README.md) for measured scope and limitations; default enablement and live-provider performance are not established.
 
 ### 4.4 Full rebuild commit protocol and crash recovery
 
@@ -190,7 +196,7 @@ When these relationships are needed, they should be derived from the current wor
 
 LSP results are live semantic observations of the current working tree. They are not persisted as authoritative reference/call/type graphs, in the Structured Catalog or elsewhere. When an LSP capability is unavailable, the response reports that limitation explicitly instead of falling back to stale persisted edges.
 
-(Concrete LSP-backed tools are future work tracked in [yohi/nexus#298](https://github.com/yohi/nexus/issues/298); this section defines the architectural role, not a tool contract.)
+The local TS/JS navigation tools `get_definition`, `get_references`, and `get_implementations` are implemented (#298), opt-in and require an Owner-approved trusted executable. They report unavailable/unsupported/freshness limitations without stale graph fallback. Their exact contracts and configuration are in [the MCP reference](docs/mcp-tools.md#lsp-semantic-navigation). Real-server verification is tracked in [#354](https://github.com/yohi/nexus/issues/354); this does not establish real-server acceptance. Managed Remote does not register these tools.
 
 ### 6.7 Architecture non-goals
 
@@ -407,7 +413,7 @@ The Bridge does not create storage or write logs under it, and never deletes any
 - Deriving the coordination root from the OS account database home directory. Every test overrides the coordination root with a disposable directory, so the real `<account home>/.local/state/nexus-ownership-v1` is never used by tests.
 - Rejecting symlink substitution of the coordination root or its lock subdirectories. The tested coordination-root refusals are overlap with a storage target, group/other-accessible permissions and filesystem type.
 
-**Exclusions.** This contract provides no shared mutable storage across canonical roots. It also provides no cross-worktree cache reuse, Global Manager, multi-worktree runtime manager or remote routing. Those remain separate roadmap items. The Managed Remote pilot ([§15](#15-managed-remote-pilot)) is a separate single-workspace process with its own dedicated storage; it does not change this contract.
+**Exclusions.** This contract provides no shared mutable storage across canonical roots. The separately implemented opt-in shared immutable embedding tier (#300) reuses compatible vectors within a Git common-directory repository scope without sharing mutable workspace state; see §4.3. A Global Manager or multi-worktree runtime manager remains a separate conditional roadmap item. The Managed Remote pilot ([§15](#15-managed-remote-pilot)) is a separate single-workspace process with its own dedicated storage; it does not change this contract.
 
 ## 11. Package Mode <a name="10-package-mode"></a>
 
@@ -426,7 +432,7 @@ The operational packaging workflow and deployment prerequisites are documented i
 
 Nexus records MCP tool calls, latency, search hit counts, context lines, embedding requests, and structured-retrieval outcomes through the metrics collector.
 
-A metrics HTTP server exposes Prometheus and JSON metrics. The dashboard/aggregator can discover and aggregate multiple Nexus processes. See [docs/observability/README.md](docs/observability/README.md) for operational setup.
+In local modes, a metrics HTTP server exposes Prometheus and JSON metrics. The dashboard/aggregator can discover and aggregate multiple Nexus processes. See [docs/observability/README.md](docs/observability/README.md) for operational setup. Managed Remote starts no metrics HTTP server and does not register with the aggregator; use its separate health/readiness and private logs (§15).
 
 ## 13. Security and Path Handling <a name="12-security-and-path-handling"></a>
 

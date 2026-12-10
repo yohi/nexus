@@ -1,5 +1,7 @@
 # Nexus Observability Setup Guide
 
+This guide covers local-mode metrics/dashboard/aggregator. Managed Remote disables metrics HTTP and aggregator registration; its health/readiness endpoints and private audit/indexer logs are documented in the [Eternal integration contract](../remote/eternal-integration-contract.md#health-and-readiness).
+
 This guide describes how to configure Prometheus and Grafana to scrape merged metrics from the Nexus Aggregator.
 
 For local retrieval/indexing measurements, see the

@@ -94,7 +94,15 @@ npx @yohi/nexus http-bridge
 
 The bridge discovers or starts the project-scoped local HTTP server and forwards JSON-RPC over Streamable HTTP.
 
+## Managed Remote pilot
+
+The v3 pilot is a separate operator deployment, not an installation of a local server. Use the [Eternal integration contract](remote/eternal-integration-contract.md) and [filesystem prerequisites](remote-deployment.md). The operator selects an immutable Nexus artifact, an approved repository commit, a dedicated read-only clone, separate storage, scoped credentials and private HTTPS. The released pilot uses Tailscale Serve and never exposes the local HTTP server or enables Funnel.
+
+For a compatible remote MCP client, use Streamable HTTP at the operator-provided HTTPS `/w/<workspaceId>/mcp` endpoint and an `Authorization: Bearer` header populated through the client's supported secret mechanism. Verify actual client support before rollout. Never commit plaintext credentials or guess a workspace ID. Confirm `/ready` is ready, the authorized tool list is as expected, and an allowed search returns approved-source results. Local `reindex`, LSP tools and local error/status fields are not part of this remote contract. Deployment/credential issuance and real client verification require Owner approval; this guide is not evidence of a deployed service.
+
 ## Verify the Installation
+
+The following installation gate applies to local modes.
 
 After the MCP connection is established:
 
@@ -117,7 +125,7 @@ npm run verify:mcp-tools
 ```
 
 The verifier builds the CLI, creates an isolated temporary project, and invokes
-all nine registered tools through the stdio MCP transport. It requires a local
+all twelve registered local tools through the stdio MCP transport (including three LSP tools expected to report unavailable without approval). It requires a local
 Ollama service with the `bge-m3` model. Use `node scripts/verify-mcp-tools.mjs
 --json` after a build for machine-readable output.
 
@@ -139,6 +147,7 @@ when both gates pass; report Skill failure separately from MCP failure.
 
 ## Next Steps
 
+- [Managed Remote operator contract](remote/eternal-integration-contract.md)
 - [MCP tool reference](mcp-tools.md)
 - [Configuration reference](configuration.md)
 - [Current technical specification](../SPEC.md)
