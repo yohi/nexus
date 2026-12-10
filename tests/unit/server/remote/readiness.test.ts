@@ -20,6 +20,22 @@ describe('computeBytesHash', () => {
     const text = 'export const a = 1;\n日本語\n';
     expect(await computeBytesHash(Buffer.from(text, 'utf8'))).toBe(await computeStringHash(text));
   });
+
+  it('matches the pipeline content hash when approved UTF-8 source has a BOM', async () => {
+    const text = '\uFEFFexport const a = 1;\n';
+    const { root, head } = await createRepo({ 'src/a.ts': text });
+    cleanup.push(root);
+    const boundary = await createSourceBoundary({
+      root,
+      approvedTree: await loadApprovedTree(root, head),
+      onMismatch: () => undefined,
+    });
+
+    expect(await checkIndexConsistency(
+      [{ path: 'src/a.ts', hash: await computeStringHash('export const a = 1;\n') }],
+      boundary,
+    )).toBe('ok');
+  });
 });
 
 describe('RemoteReadiness', () => {
