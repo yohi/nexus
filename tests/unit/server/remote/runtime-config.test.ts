@@ -71,6 +71,15 @@ describe('applyRemoteOverrides / assertRemoteEffectiveConfig', () => {
 
   it('rejects a config whose storage, LSP or shared cache escaped the overrides', async () => {
     const good = applyRemoteOverrides(await loaded(), remote(), []);
+    const inRuntimePrefixDirectory = {
+      ...good,
+      storage: {
+        ...good.storage,
+        metadataDbPath: path.join(remoteRuntimeDir(storageRoot), '..data', 'metadata.db'),
+      },
+    };
+    await expect(assertRemoteEffectiveConfig(inRuntimePrefixDirectory, remote())).resolves.toBeUndefined();
+
     const cases: Config[] = [
       { ...good, storage: { ...good.storage, metadataDbPath: path.join(root, '.nexus', 'metadata.db') } },
       { ...good, storage: { ...good.storage, rootDir: path.join(root, '.nexus') } },
