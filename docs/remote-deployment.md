@@ -14,14 +14,23 @@ grep -qxF '/.nexus/' "$CLONE/.git/info/exclude" || printf '%s\n' '/.nexus/' >> "
 git -C "$CLONE" check-ignore -q .nexus/worktree-witness
 ```
 
-Then create `.nexus/` as the service UID:
+Before making the clone root read-only, have an administrator create
+`.nexus/` and assign it to the service UID. This does not grant the service
+UID write access to the clone root:
 
 ```bash
-install -d -m 0700 -- "$CLONE/.nexus"
+sudo install -d -m 0700 -o "$SERVICE_USER" -- "$CLONE/.nexus"
 ```
 
-Keep `.nexus/` writable by that UID when the rest of the clone is made
-read-only. The storage ownership system creates
+After making the clone root read-only to the service UID, verify the
+permissions as that UID:
+
+```bash
+sudo -u "$SERVICE_USER" test -w "$CLONE/.nexus"
+sudo -u "$SERVICE_USER" test ! -w "$CLONE"
+```
+
+Keep `.nexus/` writable by that UID. The storage ownership system creates
 `.nexus/worktree-witness` on the first service startup.
 
 The clone and its `.git` directory should remain operator-owned and read-only
