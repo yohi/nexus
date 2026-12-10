@@ -18,7 +18,8 @@ export class EventProcessingManager {
   constructor(private config: Config, private projectRoot: string, private ignorePaths: string[],
     private pipeline: IndexPipeline, private loadFileContent: (path: string) => Promise<string>,
     private onLog?: (msg: string) => void, private metricsCollector?: MetricsCollector,
-    private observer?: RuntimeObserver) {}
+    private observer?: RuntimeObserver,
+    private onSourceEvent?: (event: { readonly type: string; readonly filePath: string }) => void) {}
 
   setup(): { eventQueue: EventQueue; watcher: FileWatcher; onClose: () => Promise<void> } {
     const eventQueue = new EventQueue({
@@ -36,7 +37,10 @@ export class EventProcessingManager {
     });
     this.eventQueue = eventQueue;
     this.pipeline.setEventQueue(eventQueue);
-    const watcher = new FileWatcher({ projectRoot: this.projectRoot, ignorePaths: this.ignorePaths }, eventQueue);
+    const watcher = new FileWatcher({
+      projectRoot: this.projectRoot, ignorePaths: this.ignorePaths,
+      ...(this.onSourceEvent === undefined ? {} : { onSourceEvent: this.onSourceEvent }),
+    }, eventQueue);
     this.drainTask = this.startDrainLoop(eventQueue);
     return { eventQueue, watcher, onClose: () => this.stop() };
   }

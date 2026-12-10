@@ -156,6 +156,7 @@ Do not treat this table as the complete configuration contract. See [Configurati
 | Code-search agent workflow | [skills/code-search/SKILL.md](skills/code-search/SKILL.md) |
 | MCP tools, inputs, outputs, and status values | [docs/mcp-tools.md](docs/mcp-tools.md) |
 | Installation and client setup | [docs/setup.md](docs/setup.md) |
+| Remote service filesystem prerequisites | [docs/remote-deployment.md](docs/remote-deployment.md) |
 | Runtime configuration | [docs/configuration.md](docs/configuration.md) |
 | Distribution and operator workflow | [docs/distribution.md](docs/distribution.md) |
 | Metrics and dashboards | [docs/observability/README.md](docs/observability/README.md) |

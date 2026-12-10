@@ -127,7 +127,8 @@ async function createRuntimeAssemblyCore(config: Config,
     const provider = pluginRegistry.getEmbeddingProvider();
     if (!provider) throw new Error('No embedding provider configured.');
     const embeddingProvider = new InstrumentedEmbeddingProvider(provider, metricsCollector, config.embedding.provider);
-    const runtimeLogging = createRuntimeLogging(config.storage.rootDir);
+    const runtimeLogging = createRuntimeLogging(config.storage.rootDir,
+      dependencies.logRedactor === undefined ? {} : { redact: dependencies.logRedactor });
     logging = runtimeLogging;
     const { onLog } = runtimeLogging;
     const sharedTier = await createRuntimeSharedEmbeddingTier(config, metricsCollector, onLog);
@@ -162,7 +163,7 @@ async function createRuntimeAssemblyCore(config: Config,
     });
     const ignorePaths = config.watcher.ignorePaths ?? [];
     const eventManager = new EventProcessingManager(config, projectRoot, ignorePaths, pipeline,
-      loadFileContent, onLog, metricsCollector, dependencies.observer);
+      loadFileContent, onLog, metricsCollector, dependencies.observer, dependencies.onSourceEvent);
     const { eventQueue, watcher, onClose } = dependencies.diagnosticTraceContext === undefined
       ? eventManager.setup()
       : withoutRuntimeDiagnosticContext(() => eventManager.setup());
@@ -205,6 +206,8 @@ async function createRuntimeAssemblyCore(config: Config,
       metricsPort: config.metricsPort, storageDir: config.storage.rootDir, projectName: config.projectName,
       metricsHooks: metricsCollector, aggregatorPort: config.aggregatorPort, packageMode: config.packageMode,
       sharedEmbeddingStatus: () => sharedEmbeddingStatusOf(sharedTier),
+      ...(dependencies.metricsHttp === undefined ? {} : { metricsHttp: dependencies.metricsHttp }),
+      ...(dependencies.watcherStartFailure === undefined ? {} : { watcherStartFailure: dependencies.watcherStartFailure }),
       // The writer lease is released last, after every store and the project lock are closed.
       onClose: () => closePromise ??= closeResources([
         stopLeaseMonitor, () => manager.close(), onClose, () => { sharedTier.close(); return Promise.resolve(); },

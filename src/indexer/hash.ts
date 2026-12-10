@@ -68,3 +68,9 @@ export const computePartialHash = async (filePath: string, fileSize?: number): P
     await fd.close();
   }
 };
+
+/** xxhash64 hex of raw bytes; equals the pipeline's Merkle content hash for UTF-8 source (Nexus #389). */
+export const computeBytesHash = async (bytes: Uint8Array): Promise<string> => {
+  const hasher = await getHasher();
+  return toHex(hasher.h64Raw(bytes));
+};
