@@ -12,20 +12,31 @@ import { syntheticEmbeddingConfig } from '../../benchmarks/performance/synthetic
 import { mcpHeadersFor, type JsonRpcRequest } from '../../shared/mcp-request.js';
 
 // Fixture git runs the same resolved, non-writable executable as production with a fixed PATH (Sonar S4036).
-const GIT_BIN = await resolveGitExecutable();
-const GIT_ENV = {
-  PATH: path.dirname(GIT_BIN),
-  HOME: os.tmpdir(),
-  GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_NOSYSTEM: '1',
-  GIT_AUTHOR_NAME: 'Fixture',
-  GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
-  GIT_COMMITTER_NAME: 'Fixture',
-  GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
+let gitBin: string | undefined;
+let gitEnv: NodeJS.ProcessEnv | undefined;
+
+const initializeFixtureGit = async (): Promise<void> => {
+  if (gitBin !== undefined) return;
+  const resolved = await resolveGitExecutable();
+  gitBin = resolved;
+  gitEnv = {
+    PATH: path.dirname(resolved),
+    HOME: os.tmpdir(),
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_AUTHOR_NAME: 'Fixture',
+    GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
+    GIT_COMMITTER_NAME: 'Fixture',
+    GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
+  };
 };
 
-export const git = (cwd: string, ...args: string[]): string =>
-  execFileSync(GIT_BIN, args, { cwd, env: GIT_ENV, encoding: 'utf8' }).trim();
+export const git = (cwd: string, ...args: string[]): string => {
+  if (gitBin === undefined || gitEnv === undefined) {
+    throw new Error('Fixture git is unavailable before createRemoteFixture initializes it');
+  }
+  return execFileSync(gitBin, args, { cwd, env: gitEnv, encoding: 'utf8' }).trim();
+};
 
 export const EXTERNAL_HOST = 'pilot.example.ts.net';
 export const WORKSPACE_ID = 'pilot';
@@ -91,6 +102,7 @@ async function chmodTree(target: string, transform: (mode: number) => number): P
 }
 
 export async function createRemoteFixture(): Promise<RemoteFixture> {
+  await initializeFixtureGit();
   const base = await realpath(await mkdtemp(path.join(os.tmpdir(), 'nexus-remote-pilot-')));
   const origin = path.join(base, 'origin');
   await mkdir(path.join(origin, 'src'), { recursive: true });
