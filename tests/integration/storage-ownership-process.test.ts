@@ -15,6 +15,7 @@ import type { RuntimeAssembly } from '../../src/server/runtime/assembly-types.js
 import {
   claimPathFor, DIRECTORY_CLAIM_FILENAME, readOwnerClaim, resolveStorageOwnershipTargets, type WriterAdmission,
 } from '../../src/server/storage-ownership/index.js';
+import { sqliteFcntlLockBackend } from '../../src/server/storage-ownership/claims.js';
 import type { Config } from '../../src/types/index.js';
 import { createSyntheticProvider, syntheticEmbeddingConfig } from '../benchmarks/performance/synthetic-provider.js';
 
@@ -416,6 +417,40 @@ const claimFiles = (storage: string): string[] =>
   [join(storage, DIRECTORY_CLAIM_FILENAME), claimPathFor(join(storage, 'metadata.db'), 'file'), join(storage, 'vectors', DIRECTORY_CLAIM_FILENAME)];
 
 describe('storage writer admission across processes (Task 3)', () => {
+  it('keeps a fixture lease provable during fixture lock churn', { timeout: 120_000 }, async () => {
+    const base = await sandbox();
+    const owner = await project(base, 'owner');
+    const coord = join(base, 'coord');
+    const heldPath = join(base, 'held-lock');
+    const heldLease = sqliteFcntlLockBackend.tryAcquire(heldPath);
+    if (!heldLease) throw new Error('fixture_lease_not_acquired');
+    expect(heldLease).not.toBeNull();
+
+    let successfulProofs = 0;
+    let falseNegatives = 0;
+    const churnProcesses = 30;
+    const proofsPerProcess = 10;
+
+    try {
+      for (let round = 0; round < churnProcesses; round += 1) {
+        const churn = spawnAdmission(specFor(owner, join(base, `churn-${round}`), coord));
+        expect((await churn.outcome()).event).toBe('admitted');
+        for (let proof = 0; proof < proofsPerProcess; proof += 1) {
+          if (heldLease.isHeld()) successfulProofs += 1;
+          else falseNegatives += 1;
+        }
+        await churn.exited;
+      }
+    } finally {
+      heldLease.release();
+    }
+
+    const counts = `successful proofs=${successfulProofs}, false negatives=${falseNegatives}`;
+    console.log(`fixture lease churn: ${counts}`);
+    expect(successfulProofs, counts).toBe(churnProcesses * proofsPerProcess);
+    expect(falseNegatives, counts).toBe(0);
+  });
+
   it('refuses admission in another process after the coordination parent is replaced', { timeout: 60_000 }, async () => {
     const base = await sandbox();
     const owner = await project(base, 'owner');
