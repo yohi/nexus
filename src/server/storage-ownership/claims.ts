@@ -271,7 +271,7 @@ function procDeviceId(dev: bigint): string {
   return `${major.toString(16).padStart(2, '0')}:${minor.toString(16).padStart(2, '0')}`;
 }
 
-const PROC_LOCKS_READ_ATTEMPTS = 3;
+const PROC_LOCKS_READ_ATTEMPTS = 16;
 
 /**
  * Linux kernel evidence: /proc/locks lists a POSIX advisory WRITE lock owned by this PID on the lock file's inode.
@@ -281,19 +281,23 @@ const PROC_LOCKS_READ_ATTEMPTS = 3;
  * (busy hosts, many SQLite connections). A present lock is therefore re-read a bounded number of times before it is
  * reported absent; a genuinely lost lock stays absent on every read, so this never turns absence into presence.
  */
-export function kernelHoldsWriteLock(path: string): boolean {
-  let stat;
-  try { stat = lstatSync(path, { bigint: true }); } catch { return false; }
-  const device = procDeviceId(stat.dev);
-  const inode = stat.ino.toString();
-  const pid = String(process.pid);
-  for (let attempt = 0; attempt < PROC_LOCKS_READ_ATTEMPTS; attempt += 1) {
-    let table: string;
-    try { table = readFileSync('/proc/locks', 'utf8'); } catch { return false; }
-    if (table.split('\n').some((line) => procLockLineMatches(line, device, inode, pid))) return true;
-  }
-  return false;
+export function createKernelLockVerifier(readProcLocks: () => string): (path: string) => boolean {
+  return (path: string): boolean => {
+    let stat;
+    try { stat = lstatSync(path, { bigint: true }); } catch { return false; }
+    const device = procDeviceId(stat.dev);
+    const inode = stat.ino.toString();
+    const pid = String(process.pid);
+    for (let attempt = 0; attempt < PROC_LOCKS_READ_ATTEMPTS; attempt += 1) {
+      let table: string;
+      try { table = readProcLocks(); } catch { return false; }
+      if (table.split('\n').some((line) => procLockLineMatches(line, device, inode, pid))) return true;
+    }
+    return false;
+  };
 }
+
+export const kernelHoldsWriteLock = createKernelLockVerifier(() => readFileSync('/proc/locks', 'utf8'));
 
 function procLockLineMatches(line: string, device: string, inode: string, pid: string): boolean {
   const fields = line.trim().split(/\s+/);

@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
-import { lstat, mkdir, mkdtemp, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { readdirSync, renameSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -380,6 +381,10 @@ describe('NexusServerFactory writer admission gate (Nexus #297)', () => {
     const stop = vi.spyOn(assembly.options.pipeline, 'stop');
     const watcherStop = vi.spyOn(assembly.options.watcher, 'stop');
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const sentinelPath = path.join(config.storage.rootDir, 'lease-loss-sentinel.bin');
+    const sentinel = Buffer.from('fixture-only-storage-sentinel\x00\xff', 'utf8');
+    await writeFile(sentinelPath, sentinel);
+    const beforeLoss = createHash('sha256').update(await readFile(sentinelPath)).digest('hex');
     await new Promise((resolve) => setTimeout(resolve, 60));
     expect(onWriterLeaseLost).not.toHaveBeenCalled(); // healthy lease: keeps serving
     await replaceWriterLockInodes();
@@ -391,6 +396,11 @@ describe('NexusServerFactory writer admission gate (Nexus #297)', () => {
     expect(stop.mock.invocationCallOrder[0]).toBeLessThan(onWriterLeaseLost.mock.invocationCallOrder[0] ?? 0);
     expect(watcherStop).toHaveBeenCalledOnce();
     expect(close).not.toHaveBeenCalled();
+    // A lost lease must still fail closed at the mutation entry point; absent lock evidence is not a held lease.
+    await expect(assembly.runtime.reindex(true)).rejects.toMatchObject({
+      message: 'Reindex cancelled because the runtime is shutting down',
+    });
+    expect(createHash('sha256').update(await readFile(sentinelPath)).digest('hex')).toBe(beforeLoss);
     await new Promise((resolve) => setTimeout(resolve, 60));
     expect(onWriterLeaseLost).toHaveBeenCalledOnce(); // monitor stopped after the first detection
   });
