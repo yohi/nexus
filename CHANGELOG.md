@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.0.1](https://github.com/yohi/nexus/compare/v3.0.0...v3.0.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* [#391](https://github.com/yohi/nexus/issues/391) storage writer lease proofの一時的な欠落を抑制 ([f923248](https://github.com/yohi/nexus/commit/f9232489a7485a1b53891d421a430d4806e643d1))
+* storage writer lease proofの一時的な欠落を抑制 ([ef0d955](https://github.com/yohi/nexus/commit/ef0d9552401db0bac10f511640b8731828ab1a9c))
+
 ## [3.0.0](https://github.com/yohi/nexus/compare/v2.12.0...v3.0.0) (2026-12-10)
 
 
