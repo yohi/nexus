@@ -1,7 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
 import { once } from 'node:events';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -118,6 +118,8 @@ describe.skipIf(!isE2EEnabled)('nexus serve E2E', () => {
   let client: Client | undefined;
   let ollama: Server | undefined;
 
+  let coordinationRoot: string | undefined;
+
   afterEach(async () => {
     await client?.close();
     client = undefined;
@@ -133,6 +135,10 @@ describe.skipIf(!isE2EEnabled)('nexus serve E2E', () => {
     if (projectRoot !== undefined) {
       await rm(projectRoot, { recursive: true, force: true });
       projectRoot = undefined;
+    }
+    if (coordinationRoot !== undefined) {
+      await rm(coordinationRoot, { recursive: true, force: true });
+      coordinationRoot = undefined;
     }
   });
 
@@ -151,6 +157,9 @@ describe.skipIf(!isE2EEnabled)('nexus serve E2E', () => {
       }),
     );
     await writeFile(join(projectRoot, 'e2e-fixture.ts'), 'export const e2eGrepNeedle = true;\n');
+    coordinationRoot = await mkdtemp(join(tmpdir(), 'nexus-serve-e2e-coord-'));
+    const serviceRoot = join(coordinationRoot, 'coordination');
+    await mkdir(serviceRoot, { mode: 0o700 });
     const child = spawn(process.execPath, [
       '--import', coordinationPreload, cliPath, 'serve', '--project-root', projectRoot, '--port', '0',
     ], {
@@ -158,7 +167,7 @@ describe.skipIf(!isE2EEnabled)('nexus serve E2E', () => {
       env: {
         ...process.env,
         NEXUS_E2E: '1',
-        NEXUS_TEST_COORDINATION_ROOT: join(projectRoot, 'coordination'),
+        NEXUS_TEST_COORDINATION_ROOT: serviceRoot,
       },
     });
     server = child;
