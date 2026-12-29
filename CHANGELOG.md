@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.0.1](https://github.com/yohi/nexus/compare/v3.0.0...v3.0.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* [#391](https://github.com/yohi/nexus/issues/391) storage writer lease proofの一時的な欠落を抑制 ([f923248](https://github.com/yohi/nexus/commit/f9232489a7485a1b53891d421a430d4806e643d1))
+* **deps:** resolve production dependency security advisories ([2f5ab6d](https://github.com/yohi/nexus/commit/2f5ab6dd84c9821efaea672c9670ea4109aff5e6))
+* **deps:** resolve production dependency security advisories ([7378d7a](https://github.com/yohi/nexus/commit/7378d7a456d8b1b7448421924e25b8fede8a4663)), closes [#403](https://github.com/yohi/nexus/issues/403)
+* storage writer lease proofの一時的な欠落を抑制 ([ef0d955](https://github.com/yohi/nexus/commit/ef0d9552401db0bac10f511640b8731828ab1a9c))
+* **test:** HTTP v2 serve E2Eのcoordination rootを分離 ([79b2b83](https://github.com/yohi/nexus/commit/79b2b835264f8d2074e431afab4b57bb44c5f9ce))
+* **test:** isolate coordination root in HTTP v2 serve E2E ([b61c19f](https://github.com/yohi/nexus/commit/b61c19fbc5777a17e9f2618c71fc83e57df3401d))
+
 ## [3.0.0](https://github.com/yohi/nexus/compare/v2.12.0...v3.0.0) (2026-12-10)
 
 
